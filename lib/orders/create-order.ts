@@ -10,6 +10,7 @@ import { lineTotal, quantityProblem, quantityRule, stockLimited } from '@/lib/un
 import { formatQuantity } from '@/lib/units/registry'
 import type { ValidOrder } from './validate'
 import { hasFeature } from '@/lib/plans/access'
+import { inLockOrder, isTemporaryClash, takeOrderNumber } from './number'
 
 /** Errors we expect and can explain to the customer. Anything else is a genuine bug (HTTP 500). */
 export class OrderError extends Error {
@@ -152,7 +153,7 @@ export async function createOrder(
   const purpose = input.paymentMethod === 'COD' ? 'COD_COLLECTION' : charges.advance >= charges.total ? 'FULL_PAYMENT' : 'DELIVERY_ADVANCE'
 
   // 5. Save everything in ONE transaction: stock, customer, order, items, payment, history.
-  //    Order numbers / tracking codes are unique; on the rare collision the whole transaction is retried.
+  //    Tracking codes are unique; on the rare collision (or a temporary database clash) the whole transaction is retried.
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       return await db.$transaction(async (tx) => {
@@ -163,7 +164,7 @@ export async function createOrder(
         }
 
         // Stock: decrement only if enough is left. Two buyers can't both take the last bottle.
-        for (const l of lines) {
+        for (const l of inLockOrder(lines)) {
           if (!l.v.trackStock) continue
           const res = await tx.productVariant.updateMany({
             // "Continue selling when out of stock": still counted down, but never refused.
@@ -224,8 +225,8 @@ export async function createOrder(
           })
         }
 
-        const last = await tx.order.findFirst({ where: { storeId }, orderBy: { placedAt: 'desc' }, select: { number: true } })
-        const number = String((parseInt(last?.number ?? '1000', 10) || 1000) + 1)
+        // This store's next number, taken one order at a time (see ./number).
+        const number = await takeOrderNumber(tx, storeId)
         const trackingCode = generateTrackingCode(config.storeSlug)
 
         await tx.order.create({
@@ -296,7 +297,7 @@ export async function createOrder(
         }
       })
     } catch (e) {
-      if (isUniqueViolation(e) && attempt < 4) continue
+      if ((isUniqueViolation(e) || isTemporaryClash(e)) && attempt < 4) continue
       throw e
     }
   }

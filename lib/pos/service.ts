@@ -6,6 +6,7 @@ import { generateTrackingCode } from '@/lib/tracking-code'
 import { formatQuantity } from '@/lib/units/registry'
 import { lineTotal, quantityProblem, stockLimited } from '@/lib/units/quantity'
 import { WALK_IN_NAME, WALK_IN_PHONE, cashChange, posRule, saleTotals, splitPayments, type SaleRequest } from './rules'
+import { inLockOrder, isTemporaryClash, takeOrderNumber } from '@/lib/orders/number'
 
 /** An error whose message is safe to show to the person at the counter. */
 export class PosError extends Error {}
@@ -65,7 +66,7 @@ export async function ringUpSale(admin: StoreAdmin, req: SaleRequest): Promise<S
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       return await db.$transaction(async (tx) => {
-        for (const l of lines) {
+        for (const l of inLockOrder(lines)) {
           if (!l.v.trackStock) continue
           const r = await tx.productVariant.updateMany({ where: { id: l.v.id, ...(stockLimited(l.v) ? { stock: { gte: l.quantity } } : {}) }, data: { stock: { decrement: l.quantity } } })
           if (r.count === 0) throw new PosError(`“${l.v.product.name} (${l.v.label})” just sold out.`)
@@ -82,8 +83,7 @@ export async function ringUpSale(admin: StoreAdmin, req: SaleRequest): Promise<S
             })
           : await tx.customer.upsert({ where: { storeId_phone: { storeId, phone: WALK_IN_PHONE } }, create: { storeId, phone: WALK_IN_PHONE, firstName: WALK_IN_NAME }, update: {} })
 
-        const last = await tx.order.findFirst({ where: { storeId }, orderBy: { placedAt: 'desc' }, select: { number: true } })
-        const number = String((parseInt(last?.number ?? '1000', 10) || 1000) + 1)
+        const number = await takeOrderNumber(tx, storeId) // shared with online orders: one number line per store
         const now = new Date()
         const order = await tx.order.create({
           data: {
@@ -108,6 +108,7 @@ export async function ringUpSale(admin: StoreAdmin, req: SaleRequest): Promise<S
         if (twin) return { orderId: twin.order.id, number: twin.order.number, total: twin.order.total.toNumber(), change: ((twin.rawResponse ?? {}) as { change?: number }).change ?? 0 }
         continue
       }
+      if (isTemporaryClash(e) && attempt < 4) continue
       throw e
     }
   }

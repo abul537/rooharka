@@ -27,6 +27,10 @@ function assertValidPostgresUrl(value: string) {
   if (!url.hostname || url.hostname === 'base') {
     throw new Error('DATABASE_URL has no database host. Re-copy the connection string from the Neon Connect dialog.')
   }
+  // Many app servers each open up to 10 connections; only Neon's pooled address ("-pooler") can take that many.
+  if (process.env.NODE_ENV === 'production' && url.hostname.endsWith('.neon.tech') && !url.hostname.includes('-pooler')) {
+    console.warn('[db] DATABASE_URL is the direct Neon address. Under heavy traffic use the pooled one (host name with "-pooler").')
+  }
 }
 
 function createClient() {

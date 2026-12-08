@@ -21,11 +21,22 @@ export async function recordVisit(storeId: string, ip: string, userAgent: string
   })
 }
 
-/** Daily clean-up: visitor rows older than 120 days are not needed for any report. */
+/**
+ * Daily clean-up, so tables that grow with every visit and every login don't grow forever:
+ *   visitor and speed rows older than 120 days, unfinished checkouts after 30 days, old error notes,
+ *   logins that ended more than a day ago, and phone-code (OTP) rows older than 120 days (CSMI reports look back at most 90).
+ * Each step runs on its own: one that fails is noted in the log and never stops the others.
+ */
 export async function pruneVisits(now = new Date()): Promise<number> {
   const cutoff = new Date(now.getTime() - VISIT_KEEP_DAYS * 86_400_000)
-  await pruneErrors(now)
-  await db.checkoutLead.deleteMany({ where: { updatedAt: { lt: new Date(now.getTime() - 30 * 86_400_000) } } }) // unfinished checkouts are kept 30 days
-  await db.speedDay.deleteMany({ where: { day: { lt: pktDay(cutoff) } } }) // the speed rows of the same age go too
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000)
+  const steps: [string, () => Promise<unknown>][] = [
+    ['errors', () => pruneErrors(now)],
+    ['checkout leads', () => db.checkoutLead.deleteMany({ where: { updatedAt: { lt: ago(30) } } })],
+    ['speed', () => db.speedDay.deleteMany({ where: { day: { lt: pktDay(cutoff) } } })],
+    ['ended logins', () => db.session.deleteMany({ where: { expiresAt: { lt: ago(1) } } })],
+    ['phone codes', () => db.phoneVerification.deleteMany({ where: { sentAt: { lt: cutoff } } })],
+  ]
+  for (const [name, run] of steps) await run().catch((e) => console.warn(`[clean-up] ${name}:`, e instanceof Error ? e.message : e))
   return (await db.visitorDay.deleteMany({ where: { lastSeenAt: { lt: cutoff } } })).count
 }
