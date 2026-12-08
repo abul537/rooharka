@@ -1,4 +1,6 @@
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto'
+import { PASSWORD_MIN } from '@/lib/auth/password-min'
+export { PASSWORD_MIN }
 
 /**
  * Password hashing with scrypt (built into Node, so no native add-on to install).
@@ -43,13 +45,28 @@ export async function verifyPassword(password: string, stored: string): Promise<
 let dummy: Promise<string> | null = null
 export const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString('hex')))
 
-/** Rules for NEW passwords. Length matters more than symbols (NIST SP 800-63B). */
+
+/**
+ * The passwords attackers try first (leaked-password lists). At 8 characters these are the real danger, so they are
+ * refused outright. Compared in lower case with spaces removed.
+ */
+const COMMON = new Set([
+  '12345678', '123456789', '1234567890', '87654321', '11111111', '00000000', '12341234', '11223344', '12121212', '123123123',
+  'password', 'password1', 'password12', 'password123', 'passw0rd', 'p@ssw0rd', 'p@ssword', 'qwerty123', 'qwertyuiop', 'qwerty12',
+  'asdfghjkl', 'asdf1234', 'zxcvbnm1', '1q2w3e4r', '1qaz2wsx', 'abc12345', 'abcd1234', 'abcdefgh', 'iloveyou', 'welcome1',
+  'welcome123', 'admin123', 'admin1234', 'administrator', 'letmein1', 'sunshine', 'football', 'baseball', 'princess', 'whatever',
+  'trustno1', 'superman', 'pakistan', 'pakistan1', 'pakistan123', 'pakistan786', 'karachi1', 'lahore123', 'islamabad', 'allah786',
+  'bismillah', 'bismillah786', 'muhammad', 'mohammad', 'pakistanzindabad', 'changeme', 'qazwsxedc', 'football1', 'monkey123', 'dragon123',
+])
+
+/** Rules for NEW passwords. Length matters more than symbols (NIST SP 800-63B); the commonest ones are refused. */
 export function passwordProblem(password: string, email?: string): string | null {
-  if (password.length < 12) return 'Use at least 12 characters.'
+  if (password.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`
   if (password.length > 128) return 'Use at most 128 characters.'
   if (email && password.toLowerCase().includes(email.split('@')[0].toLowerCase()) && email.split('@')[0].length >= 4) {
     return 'The password must not contain your email name.'
   }
   if (/^(.)\1+$/.test(password)) return 'Choose a less repetitive password.'
+  if (COMMON.has(password.toLowerCase().replace(/\s+/g, ''))) return 'This password is too common and easy to guess. Please choose another.'
   return null
 }

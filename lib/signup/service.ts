@@ -10,7 +10,8 @@ import { CHECKOUT_FIELD_DEFAULTS } from '@/lib/store-defaults'
 import { alreadyRegisteredMail, approvedMail, rejectedMail, sendMail, verifyEmailMail, mailConfigured } from '@/lib/mail'
 import { storeAddress } from '@/lib/platform-host'
 import { rateLimit } from '@/lib/rate-limit'
-import { REQUEST_HOURS, TERMS_VERSION, hashToken, needsApproval, newVerifyToken, requestExpiry, signupGate, splitVerifyToken, trialEnd, type SignupInput } from '@/lib/signup/rules'
+import { REQUEST_HOURS, TERMS_VERSION, hashToken, needsApproval, newVerifyToken, requestExpiry, signupGate, splitVerifyToken, trialEnd, uniqueSlug, type SignupInput } from '@/lib/signup/rules'
+import { findCity } from '@/lib/address-db'
 import { getPlatformSettings } from '@/lib/signup/store'
 import { cleanReason, reasonProblem } from '@/lib/approvals/rules'
 import { offerProblem } from '@/lib/offers/rules'
@@ -53,14 +54,13 @@ export async function startSignup(input: SignupInput, meta: Meta): Promise<{ nex
     if (problem) throw new SignupError(problem)
   }
 
+  const city = await findCity(input.cityId)
+  if (!city) throw new SignupError('Choose your city from the list.')
+
   // The same person trying again replaces their own earlier, unfinished request.
   await db.signupRequest.updateMany({ where: { email: input.email, status: { in: ['PENDING_EMAIL', 'PENDING_APPROVAL'] } }, data: { status: 'EXPIRED', tokenHash: null } })
-
-  const [storeTaken, requestTaken] = await Promise.all([
-    db.store.findUnique({ where: { slug: input.slug }, select: { id: true } }),
-    db.signupRequest.findFirst({ where: { slug: input.slug, status: { in: ['PENDING_EMAIL', 'PENDING_APPROVAL'] } }, select: { id: true } }),
-  ])
-  if (storeTaken || requestTaken) throw new SignupError('That store address is already taken. Please choose another.')
+  // The store's address is made from its name; the visitor never has to invent one.
+  const slug = await uniqueSlug(input.storeName, slugTaken)
 
   const known = (await db.user.findUnique({ where: { email: input.email }, select: { id: true } })) ?? (await db.store.findFirst({ where: { ownerEmail: input.email, status: { not: 'CANCELLED' } }, select: { id: true } }))
   if (known) {
@@ -72,7 +72,7 @@ export async function startSignup(input: SignupInput, meta: Meta): Promise<{ nex
   const verify = mail ? newVerifyToken(id) : null
   await db.signupRequest.create({
     data: {
-      id, email: input.email, ownerName: input.ownerName, phone: input.phone, storeName: input.storeName, slug: input.slug, planId: plan.id, interval: input.interval, offerCode: input.offerCode,
+      id, email: input.email, ownerName: input.ownerName, phone: input.phone, storeName: input.storeName, slug, industry: input.industry, city: city.name, planId: plan.id, interval: input.interval, offerCode: input.offerCode,
       passwordHash: await hashPassword(input.password), tokenHash: verify?.hash ?? null,
       status: mail ? 'PENDING_EMAIL' : 'PENDING_APPROVAL', termsVersion: TERMS_VERSION, ip: meta.ip.slice(0, 64), userAgent: meta.userAgent?.slice(0, 255),
       expiresAt: mail ? requestExpiry(now) : new Date(now.getTime() + APPROVAL_WAIT_DAYS * 86_400_000),
@@ -158,12 +158,16 @@ async function provision(requestId: string, from: 'PENDING_EMAIL' | 'PENDING_APP
         }
       }
 
+      // Another store may have taken this address since the request was made: then take the next free one.
+      const slug = (await tx.store.findUnique({ where: { slug: req.slug }, select: { id: true } }))
+        ? await uniqueSlug(req.storeName, async (s) => !!(await tx.store.findUnique({ where: { slug: s }, select: { id: true } })))
+        : req.slug
       const days = settings.trialDays
       const interval = req.interval === 'YEARLY' ? 'YEARLY' : 'MONTHLY'
       const end = days > 0 ? trialEnd(now, days) : addPeriod(now, interval)
       const store = await tx.store.create({
         data: {
-          name: req.storeName, slug: req.slug, status: days > 0 ? 'TRIAL' : 'ACTIVE', shopApproval: settings.requireShopApproval ? 'PENDING' : 'APPROVED', ownerName: req.ownerName, ownerEmail: req.email, ownerPhone: req.phone,
+          name: req.storeName, slug, industry: req.industry, city: req.city, status: days > 0 ? 'TRIAL' : 'ACTIVE', shopApproval: settings.requireShopApproval ? 'PENDING' : 'APPROVED', ownerName: req.ownerName, ownerEmail: req.email, ownerPhone: req.phone,
           onboardedAt: days > 0 ? null : now,
           settings: { create: { displayName: req.storeName, supportEmail: req.email } },
           checkoutFields: { create: CHECKOUT_FIELD_DEFAULTS.map((f, i) => ({ ...f, sortOrder: i, enabled: true })) },
@@ -181,7 +185,7 @@ async function provision(requestId: string, from: 'PENDING_EMAIL' | 'PENDING_APP
   } catch (e) {
     if (isUnique(e)) {
       const target = JSON.stringify((e as { meta?: unknown }).meta ?? '')
-      throw new SignupError(/email/i.test(target) ? 'An account with this email already exists.' : 'That store address was taken a moment ago. Please sign up again with another address.')
+      throw new SignupError(/email/i.test(target) ? 'An account with this email already exists.' : 'Another store was created at the same moment. Please try once more.')
     }
     throw e
   }
@@ -212,11 +216,11 @@ export async function rejectSignup(requestId: string, reason: string) {
   return { ...req, notified }
 }
 
-/** Is this store address free right now? (Public yes/no, used by the form as people type.) */
-export async function slugAvailable(slug: string): Promise<boolean> {
+/** Is this store address used: by a store, or by a sign-up that is still waiting to finish? */
+async function slugTaken(slug: string): Promise<boolean> {
   const [store, req] = await Promise.all([
     db.store.findUnique({ where: { slug }, select: { id: true } }),
     db.signupRequest.findFirst({ where: { slug, status: { in: ['PENDING_EMAIL', 'PENDING_APPROVAL'] }, expiresAt: { gt: new Date() } }, select: { id: true } }),
   ])
-  return !store && !req
+  return !!store || !!req
 }

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { industryLabel } from '@/lib/signup/industries'
 import { notFound } from 'next/navigation'
 import { db } from '@/lib/db'
 import { requirePlatform } from '@/lib/csmi/guard'
@@ -31,7 +32,7 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
     db.storeDomain.findMany({ where: { storeId: id }, orderBy: { createdAt: 'asc' } }),
     db.store.findUnique({ where: { id }, select: { shopApproval: true, shopDecisionNote: true } }),
     loadEntitlements(id),
-    db.store.findUnique({ where: { id }, select: { staffLimit: true, posMode: true, featureOverrides: true } }),
+    db.store.findUnique({ where: { id }, select: { staffLimit: true, posMode: true, featureOverrides: true, industry: true, city: true } }),
   ])
   const access = await loadPlanAccess(id)
   const switches = readOverrides(own?.featureOverrides)
@@ -46,7 +47,7 @@ export default async function StoreDetail({ params }: { params: Promise<{ id: st
         <h1 className="text-2xl font-bold">{r.name}</h1><Pill status={r.status} />
         <span className="text-sm text-slate-500">{r.slug} · since {formatPkt(r.createdAt).split(',').slice(0, 2).join(',')}</span>
       </div>
-      <p className="text-sm text-slate-600">{r.ownerName} · {r.ownerEmail}{r.ownerPhone ? ` · ${r.ownerPhone}` : ''}</p>
+      <p className="text-sm text-slate-600">{r.ownerName} · {r.ownerEmail}{r.ownerPhone ? ` · ${r.ownerPhone}` : ''}{own?.industry ? ` · ${industryLabel(own.industry)}` : ''}{own?.city ? ` · ${own.city}` : ''}</p>
       {r.flags.length > 0 && <div className="rounded-xl bg-amber-50 border border-amber-200 p-4"><Flags flags={r.flags} /></div>}
 
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">

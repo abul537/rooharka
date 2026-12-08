@@ -6,7 +6,7 @@
 // before it is saved and is never printed, logged or sent anywhere else.
 import 'dotenv/config'
 import { db } from '../lib/db'
-import { hashPassword, passwordProblem } from '../lib/auth/password'
+import { PASSWORD_MIN, hashPassword, passwordProblem } from '../lib/auth/password'
 
 function ask(question: string, hidden = false): Promise<string> {
   return new Promise((resolve) => {
@@ -62,7 +62,7 @@ async function main() {
   const role = (roles as unknown as Record<string, string>)[roleInput]
   if (!existing && !role) throw new Error(`Role must be one of: ${Object.keys(roles).join(', ')}.`)
 
-  const password = await ask('Password (at least 12 characters, hidden): ', true)
+  const password = await ask(`Password (at least ${PASSWORD_MIN} characters, hidden): `, true)
   const problem = passwordProblem(password, email)
   if (problem) throw new Error(problem)
   if (password !== (await ask('Repeat password: ', true))) throw new Error('The two passwords did not match.')

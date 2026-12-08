@@ -18,11 +18,13 @@ export interface PlatformSettings {
   supportWhatsapp: string
   /** Shown to store owners on their Billing page: how to pay the platform. */
   paymentInstructions: string
+  /** Optional https photo shown behind the sign-up form. Empty = a plain dark background. */
+  signupImage: string
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
   signupsOpen: false, requireApproval: false, requireShopApproval: false, trialDays: 14, dailyCap: 20, brandName: 'Rooharka',
-  supportEmail: '', supportWhatsapp: '', paymentInstructions: '',
+  supportEmail: '', supportWhatsapp: '', paymentInstructions: '', signupImage: '',
 }
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
@@ -36,11 +38,18 @@ export function readSettings(value: unknown): PlatformSettings {
     signupsOpen: v.signupsOpen === true, requireApproval: v.requireApproval === true, requireShopApproval: v.requireShopApproval === true,
     trialDays: int(v.trialDays, 0, 90, d.trialDays), dailyCap: int(v.dailyCap, 1, 1000, d.dailyCap),
     brandName: str(v.brandName, 40) || d.brandName, supportEmail: str(v.supportEmail, 120), supportWhatsapp: str(v.supportWhatsapp, 20),
-    paymentInstructions: str(v.paymentInstructions, 1000),
+    paymentInstructions: str(v.paymentInstructions, 1000), signupImage: imageUrl(str(v.signupImage, 500)) ?? '',
   }
 }
 
 const text = (g: Getter, k: string) => String(g.get(k) ?? '').trim()
+
+/** A picture address that is safe to put on the page: https only, no spaces or quotes. null = not usable. */
+export function imageUrl(v: string): string | null {
+  if (!v) return ''
+  if (v.length > 500 || /[\s"'<>()\\]/.test(v)) return null
+  try { const u = new URL(v); return u.protocol === 'https:' && u.hostname.includes('.') ? u.toString() : null } catch { return null }
+}
 const whole = (s: string) => (/^\d{1,5}$/.test(s) ? Number(s) : NaN)
 
 export function parseSettingsForm(g: Getter): Parsed<PlatformSettings> {
@@ -57,5 +66,7 @@ export function parseSettingsForm(g: Getter): Parsed<PlatformSettings> {
   if (wa && !supportWhatsapp) return { ok: false, error: 'The WhatsApp number must be a Pakistani mobile, like 0300 1234567.' }
   const paymentInstructions = text(g, 'paymentInstructions')
   if (paymentInstructions.length > 1000) return { ok: false, error: 'The payment instructions are too long (1000 characters at most).' }
-  return { ok: true, value: { signupsOpen: g.get('signupsOpen') === 'on', requireApproval: g.get('requireApproval') === 'on', requireShopApproval: g.get('requireShopApproval') === 'on', trialDays, dailyCap, brandName, supportEmail, supportWhatsapp: supportWhatsapp ?? '', paymentInstructions } }
+  const signupImage = imageUrl(text(g, 'signupImage'))
+  if (signupImage === null) return { ok: false, error: 'The sign-up page photo must be an https:// web address of a picture.' }
+  return { ok: true, value: { signupsOpen: g.get('signupsOpen') === 'on', requireApproval: g.get('requireApproval') === 'on', requireShopApproval: g.get('requireShopApproval') === 'on', trialDays, dailyCap, brandName, supportEmail, supportWhatsapp: supportWhatsapp ?? '', paymentInstructions, signupImage } }
 }

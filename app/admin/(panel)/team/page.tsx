@@ -1,3 +1,4 @@
+import { PASSWORD_MIN } from '@/lib/auth/password-min'
 import { db } from '@/lib/db'
 import { requireAdmin } from '@/lib/auth/guard'
 import { formatPkt } from '@/lib/admin/dates'
@@ -27,7 +28,7 @@ export default async function TeamPage() {
       </div>
       {over && <div role="alert" className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm">You have more active staff than your plan allows. Nobody is removed, but you cannot add or switch on anyone until you are within the limit.</div>}
 
-      <Card title="Add a team member" hint="Give them a starting password (at least 12 characters) and tell it to them in person. They should change it under “My security”.">
+      <Card title="Add a team member" hint={`Give them a starting password (at least ${PASSWORD_MIN} characters) and tell it to them in person. They should change it under “My security”.`}>
         {full ? <p className="text-sm text-slate-700">{full}</p> : (
           <ActionForm action={addMemberAction} className="grid sm:grid-cols-2 gap-3">
             <Field label="Full name"><input name="name" required maxLength={50} className={inputCls} /></Field>
@@ -35,7 +36,7 @@ export default async function TeamPage() {
             <Field label="Role">
               <select name="role" defaultValue="STORE_STAFF" className={inputCls}>{TEAM_ROLES.map((r) => <option key={r} value={r}>{TEAM_ROLE_LABEL[r]}</option>)}</select>
             </Field>
-            <Field label="Starting password"><input name="password" type="text" required minLength={12} maxLength={128} autoComplete="off" className={inputCls} /></Field>
+            <Field label="Starting password"><input name="password" type="text" required minLength={PASSWORD_MIN} maxLength={128} autoComplete="off" className={inputCls} /></Field>
             <div className="sm:col-span-2"><button className={primaryBtn}>Add team member</button></div>
           </ActionForm>
         )}

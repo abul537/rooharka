@@ -1,3 +1,4 @@
+import { industryLabel } from '@/lib/signup/industries'
 import Link from 'next/link'
 import { db } from '@/lib/db'
 import { requirePlatform } from '@/lib/csmi/guard'
@@ -76,6 +77,7 @@ export default async function SignupAdminPage() {
               <Field label="Support email"><input name="supportEmail" type="email" defaultValue={s.supportEmail} maxLength={120} className={inputCls} /></Field>
               <Field label="Support WhatsApp"><input name="supportWhatsapp" defaultValue={s.supportWhatsapp} placeholder="0300 1234567" className={inputCls} /></Field>
             </div>
+            <Field label="Sign-up page photo" hint="Optional. The picture behind the sign-up form: an https:// address of a large, calm photo (for example a shop owner at work). Empty = a plain dark background."><input name="signupImage" type="url" defaultValue={s.signupImage} maxLength={500} placeholder="https://…/photo.jpg" className={inputCls} /></Field>
             <Field label="How store owners pay you" hint="Shown on their Billing page next to each invoice: bank account, JazzCash or EasyPaisa number, name to pay."><textarea name="paymentInstructions" rows={4} maxLength={1000} defaultValue={s.paymentInstructions} className={inputCls} /></Field>
           </fieldset>
           {manage && <button className={primaryBtn}>Save settings</button>}
@@ -87,7 +89,7 @@ export default async function SignupAdminPage() {
           <ul className="divide-y divide-slate-100 text-sm">
             {recent.map((r) => { const st = r.storeId ? storeOf.get(r.storeId) : null; return (
               <li key={r.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
-                <span>{st ? <Link href={`/csmi/stores/${st.id}`} className="font-medium hover:underline">{st.name}</Link> : r.storeName} <span className="text-slate-500">· {r.ownerName} · {planName.get(r.planId) ?? 'plan removed'} · {formatPkt(r.createdAt)}</span></span>
+                <span>{st ? <Link href={`/csmi/stores/${st.id}`} className="font-medium hover:underline">{st.name}</Link> : r.storeName} <span className="text-slate-500">· {r.ownerName} · {industryLabel(r.industry)} · {r.city ?? '—'} · {planName.get(r.planId) ?? 'plan removed'} · {formatPkt(r.createdAt)}</span></span>
                 {st && <Pill status={st.status} />}
               </li>
             ) })}

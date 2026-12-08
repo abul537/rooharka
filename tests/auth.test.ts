@@ -87,7 +87,7 @@ test('password change: each mistake gets its own clear message', () => {
   assert.match(passwordChangeProblem({ ...ok, next: '', confirm: '' })!, /new password/i)
   assert.match(passwordChangeProblem({ ...ok, confirm: 'something else entirely' })!, /do not match/i)
   assert.match(passwordChangeProblem({ ...ok, next: ok.current, confirm: ok.current })!, /different/i)
-  assert.match(passwordChangeProblem({ ...ok, next: 'short one', confirm: 'short one' })!, /12 characters/)
+  assert.match(passwordChangeProblem({ ...ok, next: 'short', confirm: 'short' })!, /8 characters/)
   assert.match(passwordChangeProblem({ ...ok, next: 'owner-is-my-name-1', confirm: 'owner-is-my-name-1' })!, /email/i)
   assert.match(passwordChangeProblem({ ...ok, next: 'aaaaaaaaaaaaaaaa', confirm: 'aaaaaaaaaaaaaaaa' })!, /repetitive/i)
 })

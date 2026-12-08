@@ -2,14 +2,16 @@ import { readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  RESERVED_SLUGS, hashToken, needsApproval, newVerifyToken, parseSignupForm, requestExpiry, signupGate, slugFromName, slugProblem, splitVerifyToken, trialEnd,
+  RESERVED_SLUGS, TERMS_VERSION, hashToken, needsApproval, newVerifyToken, parseSignupForm, requestExpiry, signupGate, slugFromName, slugProblem, splitVerifyToken, trialEnd, uniqueSlug,
 } from '@/lib/signup/rules'
+import { INDUSTRIES, industryLabel, isIndustry } from '@/lib/signup/industries'
+import { imageUrl } from '@/lib/signup/settings'
 import { DEFAULT_SETTINGS, parseSettingsForm, readSettings } from '@/lib/signup/settings'
 import { defaultShopHost, freeAddressSuffix, isPlatformHost, marketingAllowed, platformHosts, platformOrigin, shopOrigin, storeAddress, subdomainOf } from '@/lib/platform-host'
 import { alreadyRegisteredMail, approvedMail, escapeHtml, mailConfigured, rejectedMail, sendMail, verifyEmailMail } from '@/lib/mail'
 
 const form = (o: Record<string, string>) => ({ get: (k: string) => o[k] ?? null })
-const good = { ownerName: 'Ali Raza', email: 'Ali@Example.PK ', phone: '0300 1234567', storeName: "Ali's Fashion", slug: 'alis-fashion', planId: 'plan_12345678', interval: 'MONTHLY', password: 'a long safe passphrase', terms: 'on' }
+const good = { storeName: "Ali's Fashion", industry: 'clothing', ownerName: 'Ali Raza', email: 'Ali@Example.PK ', password: 'a long safe passphrase', cityId: '142', phone: '300 1234567', planId: 'plan_12345678', interval: 'MONTHLY', terms: TERMS_VERSION }
 
 // ------------------------------------------------------------------- slugs
 test('slugFromName builds a clean web address', () => {
@@ -27,6 +29,39 @@ test('slugProblem: length, shape and reserved words', () => {
   assert.ok(RESERVED_SLUGS.has('rooharka'))
 })
 
+test('store address: made from the name, never one already used', async () => {
+  const used = new Set(['alis-fashion', 'alis-fashion-2', 'my-store'])
+  const taken = async (x: string) => used.has(x)
+  assert.equal(await uniqueSlug("Ali's Fashion", taken), 'alis-fashion-3')
+  assert.equal(await uniqueSlug('Brand New', taken), 'brand-new')
+  assert.equal(await uniqueSlug('دکان', taken), 'my-store-2') // no usable letters
+  assert.equal(await uniqueSlug('Shop', taken), 'shop-store') // reserved word
+  assert.equal(await uniqueSlug('AB', taken), 'ab-store') // too short
+  assert.equal(await uniqueSlug('x'.repeat(60), taken), 'x'.repeat(26))
+  // When every numbered address is used, a short random ending still finds a free one.
+  const all = async (x: string) => !/-[0-9a-f]{6}$/.test(x)
+  assert.match(await uniqueSlug('Busy', all, () => 'abc123'), /^busy-abc123$/)
+  for (const n of ["Ali's Fashion", 'دکان', 'Shop', 'AB', 'x'.repeat(60), '---']) assert.equal(slugProblem(await uniqueSlug(n, async () => false)), null, n)
+})
+
+test('industries: the 21 choices, "Other" last, saved by key', () => {
+  assert.equal(INDUSTRIES.length, 21)
+  assert.equal(INDUSTRIES.at(-1)!.key, 'other')
+  assert.equal(new Set(INDUSTRIES.map((i) => i.key)).size, 21)
+  assert.ok(INDUSTRIES.some((i) => i.label === 'Automobile (Cars & Vehicles)'))
+  assert.ok(isIndustry('mobiles') && !isIndustry('') && !isIndustry('toString'))
+  assert.equal(industryLabel('jewelry'), 'Jewelry & Watches')
+  assert.equal(industryLabel(null), '—')
+  assert.equal(industryLabel('gone'), '—')
+})
+
+test('sign-up page photo: https pictures only, nothing that could break the page', () => {
+  assert.equal(imageUrl(''), '')
+  assert.equal(imageUrl('https://images.example.com/shop.jpg'), 'https://images.example.com/shop.jpg')
+  for (const bad of ['http://x.com/a.jpg', 'javascript:alert(1)', 'https://x.com/a b.jpg', 'https://x.com/a.jpg")', "https://x.com/'a", 'data:image/png;base64,AAA', 'https://localhost/a.jpg', 'x'.repeat(501)]) assert.equal(imageUrl(bad), null, bad)
+  assert.equal(readSettings({ signupImage: 'javascript:alert(1)' }).signupImage, '')
+})
+
 // ------------------------------------------------------------------ the form
 test('sign-up form: a good form is cleaned and accepted', () => {
   const r = parseSignupForm(form(good))
@@ -35,7 +70,14 @@ test('sign-up form: a good form is cleaned and accepted', () => {
     assert.equal(r.value.email, 'ali@example.pk')
     assert.equal(r.value.phone, '+923001234567')
     assert.equal(r.value.interval, 'MONTHLY')
-    assert.equal(r.value.slug, 'alis-fashion')
+    assert.equal(r.value.industry, 'clothing')
+    assert.equal(r.value.cityId, 142)
+    assert.equal(r.value.storeName, "Ali's Fashion")
+  }
+  // The number may also be typed the long way.
+  for (const phone of ['03001234567', '0300 1234567', '+92 300 1234567', '923001234567']) {
+    const x = parseSignupForm(form({ ...good, phone }))
+    assert.ok(x.ok && x.value.phone === '+923001234567', phone)
   }
   assert.equal(parseSignupForm(form({ ...good, interval: 'YEARLY' })).ok && (parseSignupForm(form({ ...good, interval: 'YEARLY' })) as { ok: true; value: { interval: string } }).value.interval, 'YEARLY')
 })
@@ -46,10 +88,12 @@ test('sign-up form: every mistake gets its own message and nothing slips through
     [{ email: 'nope' }, /email/], [{ email: 'a@b' }, /email/], [{ email: 'a'.repeat(250) + '@x.pk' }, /email/],
     [{ phone: '12345' }, /mobile/], [{ phone: '0211234567' }, /mobile/],
     [{ storeName: 'x' }, /store name/], [{ storeName: 'a'.repeat(51) }, /store name/], [{ storeName: '<b>x</b>' }, /store name/],
-    [{ slug: 'ab' }, /3 to 30/], [{ slug: 'admin' }, /reserved/], [{ slug: 'Bad Slug' }, /lowercase/],
+    [{ industry: '' }, /industry/], [{ industry: 'weapons' }, /industry/],
+    [{ cityId: '' }, /city/], [{ cityId: '0' }, /city/], [{ cityId: 'Lahore' }, /city/], [{ cityId: '1; drop' }, /city/], [{ cityId: '99999999' }, /city/],
+    [{ phone: '' }, /mobile/], [{ phone: '200 1234567' }, /mobile/], [{ phone: '300 123456' }, /mobile/],
     [{ planId: '' }, /plan/], [{ planId: "x'; drop table" }, /plan/],
-    [{ password: 'short' }, /12 characters/], [{ password: 'aaaaaaaaaaaaaaaa' }, /repetitive/], [{ email: 'alisha@example.pk', password: 'alisha-is-my-name-1' }, /email/],
-    [{ terms: '' }, /Terms/],
+    [{ password: 'short' }, /8 characters/], [{ password: 'Password123' }, /too common/], [{ password: 'pakistan786' }, /too common/], [{ password: 'aaaaaaaaaaaaaaaa' }, /repetitive/], [{ email: 'alisha@example.pk', password: 'alisha-is-my-name-1' }, /email/],
+    [{ terms: '' }, /reload/], [{ terms: 'on' }, /reload/],
   ]
   for (const [patch, re] of bad) {
     const r = parseSignupForm(form({ ...good, ...patch }))

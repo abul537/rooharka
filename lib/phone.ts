@@ -8,6 +8,9 @@ export function normalizePkMobile(input: string): string | null {
   if (/^03\d{9}$/.test(digits)) return `+92${digits.slice(1)}`
   if (/^\+923\d{9}$/.test(digits)) return digits
   if (/^923\d{9}$/.test(digits)) return `+${digits}`
+  if (/^00923\d{9}$/.test(digits)) return `+${digits.slice(2)}`
+  // Typed after a fixed "+92" box (the sign-up form): "300 1234567".
+  if (/^3\d{9}$/.test(digits)) return `+92${digits}`
   return null
 }
 

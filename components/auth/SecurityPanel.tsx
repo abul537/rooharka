@@ -4,6 +4,7 @@ import { useActionState, useState } from 'react'
 import {
   changePasswordAction, confirmTwoFactorAction, disableTwoFactorAction, regenerateCodesAction, startTwoFactorAction, type SecurityState,
 } from '@/lib/auth/security-actions'
+import { PASSWORD_MIN } from '@/lib/auth/password-min'
 
 const card = 'rounded-xl bg-white border border-slate-200 p-5 sm:p-6'
 const inputCls = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white'
@@ -39,11 +40,11 @@ function PasswordCard() {
   return (
     <section className={card}>
       <h2 className="font-semibold text-lg">Change password</h2>
-      <p className="text-sm text-slate-600 mt-1 mb-4">Use at least 12 characters. A few random words is stronger than symbols. Changing it signs you out everywhere else.</p>
+      <p className="text-sm text-slate-600 mt-1 mb-4">Use at least {PASSWORD_MIN} characters. A few random words is stronger than symbols. Changing it signs you out everywhere else.</p>
       <form action={action} className="space-y-3 max-w-md">
         <label className="block"><span className="block text-sm font-medium mb-1">Current password</span><input name="current" type="password" required autoComplete="current-password" maxLength={200} className={inputCls} /></label>
-        <label className="block"><span className="block text-sm font-medium mb-1">New password</span><input name="next" type="password" required autoComplete="new-password" minLength={12} maxLength={128} className={inputCls} /></label>
-        <label className="block"><span className="block text-sm font-medium mb-1">New password again</span><input name="confirm" type="password" required autoComplete="new-password" minLength={12} maxLength={128} className={inputCls} /></label>
+        <label className="block"><span className="block text-sm font-medium mb-1">New password</span><input name="next" type="password" required autoComplete="new-password" minLength={PASSWORD_MIN} maxLength={128} className={inputCls} /></label>
+        <label className="block"><span className="block text-sm font-medium mb-1">New password again</span><input name="confirm" type="password" required autoComplete="new-password" minLength={PASSWORD_MIN} maxLength={128} className={inputCls} /></label>
         <button className={btn} disabled={pending}>{pending ? 'Saving…' : 'Change password'}</button>
         <Messages s={s} />
       </form>

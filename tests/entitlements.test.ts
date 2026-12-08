@@ -127,7 +127,7 @@ test('new team member: valid, lower-cases the email, never an owner', () => {
   assert.ok(!member({ name: 'A' }).ok)
   assert.ok(!member({ email: 'nope' }).ok)
   const weak = member({ password: 'short' })
-  assert.ok(!weak.ok && /12 characters/.test(weak.error))
+  assert.ok(!weak.ok && /8 characters/.test(weak.error))
   assert.ok(!member({ password: 'ayesha-is-my-password' }).ok) // contains the email name
   assert.ok(parseNewPassword(form({ password: 'a-different-long-pass' }), 'x@y.pk').ok)
   assert.ok(!parseNewPassword(form({ password: 'tiny' }), 'x@y.pk').ok)

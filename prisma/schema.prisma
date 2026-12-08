@@ -218,6 +218,8 @@ model Store {
   ownerName     String
   ownerEmail    String
   ownerPhone    String?
+  industry      String?     // key from lib/signup/industries.ts, chosen at sign-up
+  city          String?     // the owner's city (from the cities table), chosen at sign-up
   country       String      @default("PK")
   timezone      String      @default("Asia/Karachi")
   onboardedAt   DateTime?
@@ -1220,7 +1222,9 @@ model SignupRequest {
   ownerName    String
   phone        String
   storeName    String
-  slug         String
+  slug         String    // made from the store name by the server (never typed by the visitor)
+  industry     String?   // key from lib/signup/industries.ts
+  city         String?   // city name, checked against the cities table
   planId       String
   interval     String    @default("MONTHLY") // MONTHLY | YEARLY: how the owner chose to pay after the trial
   offerCode    String?   // a promotion code the visitor typed (validated again when the store is created)

@@ -1,3 +1,4 @@
+import { industryLabel } from '@/lib/signup/industries'
 import Link from 'next/link'
 import { db } from '@/lib/db'
 import { requirePlatform } from '@/lib/csmi/guard'
@@ -74,6 +75,7 @@ export default async function ApprovalsPage() {
                 <div className="text-sm">
                   <p className="font-semibold">{r.storeName} <span className="font-normal text-slate-500">/{r.slug}</span></p>
                   <p>{r.ownerName} · {r.email} · {r.phone}</p>
+                  <p className="text-slate-500">{industryLabel(r.industry)} · {r.city ?? '—'}</p>
                   <p className="text-slate-500">{planName.get(r.planId) ?? 'Plan removed'} ({r.interval.toLowerCase()}) · {formatPkt(r.createdAt)} · email {r.emailVerified ? 'confirmed' : 'NOT confirmed (email is off)'}</p>
                 </div>
                 {manage && (

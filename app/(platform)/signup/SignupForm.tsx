@@ -1,117 +1,213 @@
 'use client'
 
-import { useActionState, useEffect, useRef, useState } from 'react'
+import { startTransition, useActionState, useId, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { signupAction, type SignupState } from './actions'
-import { formatPrice } from '@/lib/format'
-import { slugFromName } from '@/lib/signup/rules'
-import { describePlan } from '@/lib/signup/plans'
-import type { PublicPlan } from '@/components/platform/PlanCards'
+import { INDUSTRIES } from '@/lib/signup/industries'
 
-type Availability = { state: 'idle' | 'checking' | 'ok' | 'bad'; text?: string }
-const input = 'w-full rounded-lg border border-stone-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600'
+/** [id, name, province] from the cities table. */
+export type CityRow = [string, string, string]
 
-export default function SignupForm({ plans, defaultPlanId, domainSuffix, trialDays, defaultOffer }: { plans: PublicPlan[]; defaultPlanId: string; domainSuffix: string | null; trialDays: number; defaultOffer?: string }) {
+const field = 'w-full h-[52px] rounded-xl border border-stone-300 bg-white px-4 text-[0.95rem] text-stone-900 placeholder:text-stone-500 transition focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/25'
+const sr = 'sr-only'
+
+interface Props {
+  plan: { id: string; name: string; yearly: boolean }
+  /** More than one plan is on offer: show which one was picked, with a way to change it. */
+  choosePlan: boolean
+  interval: 'MONTHLY' | 'YEARLY'
+  offer: string
+  trialDays: number
+  brand: string
+  terms: string
+  passwordMin: number
+  cities: CityRow[]
+}
+
+export default function SignupForm({ plan, choosePlan, interval, offer, trialDays, brand, terms, passwordMin, cities }: Props) {
   const [state, action, pending] = useActionState<SignupState, FormData>(signupAction, {})
   const v = state.values ?? {}
-  const [planId, setPlanId] = useState(v.planId || defaultPlanId)
-  const [interval, setInterval_] = useState(v.interval === 'YEARLY' ? 'YEARLY' : 'MONTHLY')
-  const [storeName, setStoreName] = useState(v.storeName ?? '')
-  const [slug, setSlug] = useState(v.slug ?? '')
-  const [slugEdited, setSlugEdited] = useState(!!v.slug)
-  const [avail, setAvail] = useState<Availability>({ state: 'idle' })
   const [showPw, setShowPw] = useState(false)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-
-  const plan = plans.find((p) => p.id === planId)
-  useEffect(() => { if (interval === 'YEARLY' && !plan?.yearly) setInterval_('MONTHLY') }, [plan, interval])
-
-  // Live "is this address free?" check, a moment after typing stops. The server re-checks on submit; this is a convenience.
-  useEffect(() => {
-    clearTimeout(timer.current)
-    if (slug.length < 3) { setAvail({ state: 'idle' }); return }
-    setAvail({ state: 'checking' })
-    const ctl = new AbortController()
-    timer.current = setTimeout(async () => {
-      try {
-        const r = await fetch(`/api/signup/slug?slug=${encodeURIComponent(slug)}`, { signal: ctl.signal })
-        const j = (await r.json()) as { available?: boolean; reason?: string }
-        if (!r.ok) { setAvail({ state: 'idle', text: j.reason }); return } // a hiccup must never block the person
-        setAvail(j.available ? { state: 'ok', text: 'This address is available' } : { state: 'bad', text: j.reason ?? 'This address is not available' })
-      } catch (e) { if ((e as Error).name !== 'AbortError') setAvail({ state: 'idle' }) }
-    }, 400)
-    return () => { clearTimeout(timer.current); ctl.abort() }
-  }, [slug])
+  const [industry, setIndustry] = useState(v.industry ?? '')
+  const [cityError, setCityError] = useState('')
+  const cityRef = useRef<HTMLInputElement>(null)
 
   return (
-    <form action={action} className="space-y-8" noValidate={false}>
-      <fieldset className="space-y-3">
-        <legend className="font-semibold mb-1">1. Choose your plan</legend>
-        <input type="hidden" name="planId" value={planId} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          {plans.map((p) => {
-            const d = describePlan(p)
-            const on = p.id === planId
-            return (
-              <button type="button" key={p.id} onClick={() => setPlanId(p.id)} aria-pressed={on}
-                className={`text-left rounded-xl border p-4 transition ${on ? 'border-emerald-600 ring-2 ring-emerald-600 bg-emerald-50/50' : 'border-stone-300 hover:border-stone-400'}`}>
-                <span className="flex items-baseline justify-between gap-2"><span className="font-semibold">{p.name}</span>{d.popular && <span className="text-xs rounded-full bg-emerald-700 text-white px-2 py-0.5">Popular</span>}</span>
-                <span className="block mt-1 text-sm text-stone-600">{formatPrice(p.monthly)} / month</span>
-                {d.tagline && <span className="block mt-1 text-xs text-stone-500">{d.tagline}</span>}
-              </button>
-            )
-          })}
-        </div>
-        {plan?.yearly ? (
-          <div role="radiogroup" aria-label="Billing" className="inline-flex rounded-lg border border-stone-300 p-1 text-sm">
-            {(['MONTHLY', 'YEARLY'] as const).map((i) => (
-              <button type="button" key={i} role="radio" aria-checked={interval === i} onClick={() => setInterval_(i)} className={`px-4 py-1.5 rounded-md ${interval === i ? 'bg-stone-900 text-white' : 'text-stone-600'}`}>{i === 'MONTHLY' ? 'Pay monthly' : `Pay yearly (${formatPrice(plan.yearly!)})`}</button>
-            ))}
-          </div>
-        ) : null}
-        <input type="hidden" name="interval" value={interval} />
-        <p className="text-sm text-stone-500">{trialDays > 0 ? `You will not be charged for ${trialDays} days. After the trial we will send you an invoice; you can pay by bank transfer or mobile wallet.` : 'We will send you an invoice after you sign up.'}</p>
-      </fieldset>
+    <form
+      action={action}
+      className="mt-7 space-y-4"
+      onSubmit={(e) => {
+        // The city is chosen from a list, so a typed name that matches no city must be fixed before sending.
+        e.preventDefault()
+        const fd = new FormData(e.currentTarget)
+        if (!fd.get('cityId')) { setCityError('Choose your city from the list.'); cityRef.current?.focus(); return }
+        // Sent by hand (not through the form's action) so React does not clear the form when the server answers with a
+        // message: everything typed, the password included, stays for the person to correct.
+        startTransition(() => action(fd))
+      }}
+    >
+      {choosePlan && (
+        <p className="-mt-3 mb-5 text-sm text-stone-500">
+          Plan: <span className="font-medium text-stone-800">{plan.name}</span>{trialDays > 0 && <> · {trialDays}-day free trial</>} · <a href="/pricing" className="font-medium text-emerald-700 hover:underline">Change</a>
+        </p>
+      )}
+      <input type="hidden" name="planId" value={plan.id} />
+      <input type="hidden" name="interval" value={v.interval === 'YEARLY' && plan.yearly ? 'YEARLY' : interval} />
+      <input type="hidden" name="offerCode" value={v.offerCode ?? offer} />
+      <input type="hidden" name="terms" value={terms} />
 
-      <fieldset className="space-y-4">
-        <legend className="font-semibold mb-1">2. Your store</legend>
-        <label className="block"><span className="block text-sm font-medium mb-1">Store name</span>
-          <input name="storeName" required maxLength={50} value={storeName} autoComplete="organization" className={input}
-            onChange={(e) => { setStoreName(e.target.value); if (!slugEdited) setSlug(slugFromName(e.target.value)) }} /></label>
-        <label className="block"><span className="block text-sm font-medium mb-1">Store address</span>
-          <span className="flex items-center rounded-lg border border-stone-300 focus-within:ring-2 focus-within:ring-emerald-600 focus-within:border-emerald-600 overflow-hidden">
-            <input name="slug" required minLength={3} maxLength={30} value={slug} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-describedby="slug-help"
-              onChange={(e) => { setSlugEdited(true); setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '')) }} className="flex-1 min-w-0 px-4 py-3 text-base outline-none" />
-            {domainSuffix && <span className="px-3 text-stone-500 bg-stone-50 border-l border-stone-200 py-3 text-sm">.{domainSuffix}</span>}
-          </span>
-          <span id="slug-help" aria-live="polite" className={`block text-xs mt-1 ${avail.state === 'ok' ? 'text-emerald-700' : avail.state === 'bad' ? 'text-red-700' : 'text-stone-500'}`}>
-            {avail.state === 'checking' ? 'Checking…' : avail.text ?? 'Lowercase letters, digits and dashes. You can connect your own domain later.'}
-          </span></label>
-      </fieldset>
+      <label className="block"><span className={sr}>Store name</span>
+        <input name="storeName" required minLength={2} maxLength={50} defaultValue={v.storeName} placeholder="Store name" autoComplete="organization" className={field} /></label>
 
-      <fieldset className="space-y-4">
-        <legend className="font-semibold mb-1">3. About you</legend>
-        <label className="block"><span className="block text-sm font-medium mb-1">Full name</span><input name="ownerName" required maxLength={60} defaultValue={v.ownerName} autoComplete="name" className={input} /></label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block"><span className="block text-sm font-medium mb-1">Email</span><input name="email" type="email" required maxLength={254} defaultValue={v.email} autoComplete="email" className={input} /></label>
-          <label className="block"><span className="block text-sm font-medium mb-1">Mobile number</span><input name="phone" type="tel" inputMode="tel" required defaultValue={v.phone} placeholder="0300 1234567" autoComplete="tel" className={input} /></label>
-        </div>
-        <label className="block"><span className="block text-sm font-medium mb-1">Offer code <span className="font-normal text-stone-500">(optional)</span></span><input name="offerCode" maxLength={24} defaultValue={v.offerCode ?? defaultOffer} autoCapitalize="characters" autoComplete="off" className={`${input} uppercase`} /></label>
-        <label className="block"><span className="block text-sm font-medium mb-1">Password</span>
-          <span className="flex gap-2"><input name="password" type={showPw ? 'text' : 'password'} required minLength={12} maxLength={128} autoComplete="new-password" className={input} />
-            <button type="button" onClick={() => setShowPw((s) => !s)} className="shrink-0 rounded-lg border border-stone-300 px-4 text-sm" aria-pressed={showPw}>{showPw ? 'Hide' : 'Show'}</button></span>
-          <span className="block text-xs text-stone-500 mt-1">At least 12 characters. A few random words works well.</span></label>
-      </fieldset>
+      <label className="relative block"><span className={sr}>Industry</span>
+        <select name="industry" aria-label="Industry" required value={industry} onChange={(e) => setIndustry(e.target.value)} className={`${field} appearance-none pr-11 invalid:text-stone-500`}>
+          <option value="" disabled hidden>Industry</option>
+          {INDUSTRIES.map((i) => <option key={i.key} value={i.key} className="text-stone-900">{i.label}</option>)}
+        </select>
+        <ChevronDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500" /></label>
+
+      <label className="block"><span className={sr}>Full name</span>
+        <input name="ownerName" required minLength={2} maxLength={60} defaultValue={v.ownerName} placeholder="Full name" autoComplete="name" className={field} /></label>
+
+      <label className="block"><span className={sr}>Email address</span>
+        <input name="email" type="email" required maxLength={254} defaultValue={v.email} placeholder="Email address" autoComplete="email" autoCapitalize="none" spellCheck={false} className={field} /></label>
+
+      <div>
+        <label className="relative block"><span className={sr}>Password</span>
+          <input name="password" type={showPw ? 'text' : 'password'} required minLength={passwordMin} maxLength={128} placeholder="Password" autoComplete="new-password" aria-describedby="pw-hint" className={`${field} pr-[5.5rem]`} />
+          <button type="button" onClick={() => setShowPw((s) => !s)} aria-pressed={showPw} aria-label={showPw ? 'Hide password' : 'Show password'}
+            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-stone-100 px-3.5 py-2 text-sm font-medium text-stone-700 hover:bg-stone-200">{showPw ? 'Hide' : 'Show'}</button></label>
+        <p id="pw-hint" className="mt-1.5 text-[0.8rem] text-stone-500">Min length: {passwordMin} characters</p>
+      </div>
+
+      <CityPicker cities={cities} initial={v.cityId} inputRef={cityRef} error={cityError} onChange={() => setCityError('')} />
+
+      <label className="flex h-[52px] items-center rounded-xl border border-stone-300 bg-white transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/25">
+        <span className={sr}>Mobile number</span>
+        <span className="flex h-full shrink-0 items-center gap-2 pl-4 pr-1 text-[0.95rem] text-stone-900" aria-hidden><PkFlag /> +92</span>
+        <input name="phone" type="tel" inputMode="numeric" required maxLength={13} defaultValue={v.phone?.replace(/^\+?92/, '')} placeholder="301 2345678" autoComplete="tel-national"
+          pattern="\s*0?3[0-9]{2}\s?[0-9]{7}\s*" title="A Pakistani mobile number, like 301 2345678"
+          className="h-full min-w-0 flex-1 rounded-r-xl bg-transparent px-3 text-[0.95rem] text-stone-900 placeholder:text-stone-400 focus:outline-none" /></label>
 
       {/* Honeypot: invisible to people, tempting to bots. */}
       <div aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
 
-      <label className="flex items-start gap-3 text-sm"><input type="checkbox" name="terms" required className="mt-1 h-4 w-4" />
-        <span>I agree to the <a href="/terms" target="_blank" className="underline">Terms of Service</a> and <a href="/privacy" target="_blank" className="underline">Privacy Policy</a>.</span></label>
+      <p className="pt-3 text-center text-[0.8rem] text-stone-500">
+        By creating your store, you agree to the {brand} <a href="/terms" target="_blank" className="font-semibold text-emerald-700 hover:underline">Terms of Service</a> and <a href="/privacy" target="_blank" className="font-semibold text-emerald-700 hover:underline">Privacy Policy</a>.
+      </p>
 
-      {state.error && <p role="alert" className="rounded-lg bg-red-50 border border-red-200 text-red-800 px-4 py-3 text-sm">{state.error}</p>}
-      <button disabled={pending || avail.state === 'bad'} className="w-full rounded-lg bg-emerald-700 text-white py-3.5 font-semibold hover:bg-emerald-800 disabled:opacity-60">
-        {pending ? 'Creating your account…' : trialDays > 0 ? `Start ${trialDays}-day free trial` : 'Create my store'}
+      {state.error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{state.error}</p>}
+
+      <button disabled={pending} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-[0.95rem] font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60">
+        {pending ? 'Creating your store…' : <>Create my store <span aria-hidden>→</span></>}
       </button>
     </form>
+  )
+}
+
+// ------------------------------------------------------------------ city picker
+const POPULAR = ['Karachi', 'Lahore', 'Islamabad', 'Rawalpindi', 'Faisalabad', 'Multan', 'Peshawar', 'Quetta', 'Hyderabad', 'Gujranwala', 'Sialkot']
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+const MAX_SHOWN = 80
+
+/**
+ * A searchable "City" box (about 1,000 cities is too many to scroll). Type a few letters and pick from the list with
+ * the mouse or the arrow keys and Enter. Built on the standard combobox pattern, so screen readers announce it.
+ * Only a city from the list can be chosen: its id goes in the hidden "cityId" field.
+ */
+function CityPicker({ cities, initial, inputRef, error, onChange }: { cities: CityRow[]; initial?: string; inputRef: RefObject<HTMLInputElement | null>; error: string; onChange: () => void }) {
+  const listId = useId()
+  const start = initial ? cities.find((c) => c[0] === initial) : undefined
+  const [chosen, setChosen] = useState<CityRow | undefined>(start)
+  const [query, setQuery] = useState(start?.[1] ?? '')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+
+  const indexed = useMemo(() => cities.map((c) => ({ c, key: norm(c[1]) })), [cities])
+  const popular = useMemo(() => POPULAR.map((n) => cities.find((c) => c[1].toLowerCase() === n.toLowerCase())).filter((c): c is CityRow => !!c), [cities])
+  const results = useMemo(() => {
+    const q = norm(query)
+    if (!q || (chosen && query === chosen[1])) return { rows: [...popular, ...cities.filter((c) => !popular.includes(c))].slice(0, MAX_SHOWN), popularCount: popular.length }
+    const starts: CityRow[] = [], inside: CityRow[] = []
+    for (const { c, key } of indexed) {
+      if (key.startsWith(q)) starts.push(c)
+      else if (key.includes(q)) inside.push(c)
+      if (starts.length >= MAX_SHOWN) break
+    }
+    return { rows: [...starts, ...inside].slice(0, MAX_SHOWN), popularCount: 0 }
+  }, [query, chosen, indexed, popular, cities])
+
+  const pick = (c: CityRow) => { setChosen(c); setQuery(c[1]); setOpen(false); onChange() }
+  const move = (to: number) => {
+    const n = Math.max(0, Math.min(results.rows.length - 1, to))
+    setActive(n)
+    const row = results.rows[n]
+    if (row) document.getElementById(`${listId}-${row[0]}`)?.scrollIntoView({ block: 'nearest' })
+  }
+
+  return (
+    <div className="relative">
+      <label className="relative block"><span className="sr-only">City</span>
+        <input
+          ref={inputRef} role="combobox" aria-expanded={open} aria-controls={listId} aria-autocomplete="list" aria-invalid={!!error || undefined}
+          aria-activedescendant={open && results.rows[active] ? `${listId}-${results.rows[active][0]}` : undefined}
+          value={query} placeholder="City" autoComplete="off" spellCheck={false}
+          className={`${field} pr-11 ${error ? 'border-red-400' : ''}`}
+          onFocus={() => { setOpen(true); setActive(0) }}
+          onClick={() => setOpen(true)}
+          onChange={(e) => { setQuery(e.target.value); setChosen(undefined); setOpen(true); setActive(0); onChange() }}
+          onBlur={() => {
+            setOpen(false)
+            // A typed name that is exactly one city counts as choosing it; anything else waits for a choice.
+            if (!chosen) { const q = norm(query); const exact = q ? cities.filter((c) => norm(c[1]) === q) : []; if (exact.length === 1) pick(exact[0]) }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); if (!open) setOpen(true); else move(active + 1) }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); move(active - 1) }
+            else if (e.key === 'Enter' && open) { e.preventDefault(); const c = results.rows[active]; if (c) pick(c) }
+            else if (e.key === 'Escape') setOpen(false)
+          }}
+        />
+        <ChevronDown aria-hidden className={`pointer-events-none absolute right-4 top-1/2 h-5 w-5 -translate-y-1/2 text-stone-500 transition ${open ? 'rotate-180' : ''}`} />
+      </label>
+      <input type="hidden" name="cityId" value={chosen?.[0] ?? ''} />
+      {error && <p className="mt-1.5 text-[0.8rem] text-red-700" role="alert">{error}</p>}
+
+      {open && (
+        <ul id={listId} role="listbox" aria-label="Cities"
+          className="absolute z-30 mt-1.5 max-h-64 w-full overflow-auto rounded-xl border border-stone-200 bg-white py-1.5 shadow-xl"
+          onMouseDown={(e) => e.preventDefault() /* keep focus in the box while clicking */}>
+          {results.rows.length === 0 && <li className="px-4 py-3 text-sm text-stone-500">No city matches “{query}”. Check the spelling, or choose the nearest city.</li>}
+          {results.popularCount > 0 && <li role="presentation" className="px-4 pb-1 pt-1.5 text-[0.7rem] font-semibold uppercase tracking-wide text-stone-400">Popular</li>}
+          {results.rows.map((c, i) => (
+            <FragmentRow key={c[0]} divider={results.popularCount > 0 && i === results.popularCount}>
+              <li id={`${listId}-${c[0]}`} role="option" aria-selected={chosen?.[0] === c[0]}
+                onMouseEnter={() => setActive(i)} onClick={() => pick(c)}
+                className={`flex cursor-pointer items-baseline justify-between gap-3 px-4 py-2 text-[0.95rem] ${i === active ? 'bg-emerald-50 text-emerald-900' : 'text-stone-800'}`}>
+                <span className="truncate">{c[1]}</span><span className="shrink-0 text-xs text-stone-400">{c[2]}</span>
+              </li>
+            </FragmentRow>
+          ))}
+          {results.rows.length === MAX_SHOWN && <li role="presentation" className="px-4 py-2 text-xs text-stone-400">Type to search all {cities.length.toLocaleString('en')} cities</li>}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function FragmentRow({ divider, children }: { divider: boolean; children: ReactNode }) {
+  return <>{divider && <li role="presentation" className="px-4 pb-1 pt-3 text-[0.7rem] font-semibold uppercase tracking-wide text-stone-400">All cities</li>}{children}</>
+}
+
+/** Pakistan's flag, drawn (flag emoji show as "PK" letters on Windows). */
+function PkFlag() {
+  return (
+    <svg viewBox="0 0 30 20" className="h-[15px] w-[22px] shrink-0 rounded-[2px] ring-1 ring-black/10">
+      <rect width="30" height="20" fill="#01411C" />
+      <rect width="7.5" height="20" fill="#fff" />
+      <circle cx="19.5" cy="10" r="5.6" fill="#fff" />
+      <circle cx="21" cy="8.9" r="5" fill="#01411C" />
+      <path fill="#fff" d="m22.6 5.9.55 1.7h1.78l-1.44 1.05.55 1.7-1.44-1.05-1.44 1.05.55-1.7-1.44-1.05h1.78z" />
+    </svg>
   )
 }

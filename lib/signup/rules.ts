@@ -9,6 +9,7 @@ import { passwordProblem } from '@/lib/auth/password'
 import { normalizePkMobile } from '@/lib/phone'
 import { validateEmail } from '@/lib/validation'
 import { isValidSlug } from '@/lib/csmi/rules'
+import { isIndustry, type IndustryKey } from '@/lib/signup/industries'
 
 export const TERMS_VERSION = '2026-11'
 export const REQUEST_HOURS = 24
@@ -34,8 +35,33 @@ export function slugProblem(slug: string): string | null {
   return null
 }
 
+/**
+ * A store address made from the store name, never one already in use: "Ali Fashion" -> "ali-fashion", then
+ * "ali-fashion-2", "ali-fashion-3"... A too-short or reserved name gets "-store" added; a name with no usable letters
+ * (an Urdu-only name) becomes "my-store". `taken` answers whether an address is used (by a store or a sign-up waiting to finish).
+ * After 20 numbered tries a short random ending is used, so this always ends.
+ */
+export async function uniqueSlug(storeName: string, taken: (slug: string) => Promise<boolean>, random: () => string = () => randomBytes(3).toString('hex')): Promise<string> {
+  const trim = (v: string) => v.slice(0, 26).replace(/-+$/g, '')
+  let base = trim(slugFromName(storeName))
+  if (slugProblem(base)) base = base ? trim(`${base}-store`) : 'my-store' // "ab" -> "ab-store", "shop" -> "shop-store"
+  if (slugProblem(base)) base = 'my-store'
+  for (let n = 1; n <= 20; n++) {
+    const candidate = n === 1 ? base : `${base}-${n}`
+    if (!slugProblem(candidate) && !(await taken(candidate))) return candidate
+  }
+  for (;;) {
+    const candidate = `${base}-${random()}`.slice(0, 30)
+    if (!(await taken(candidate))) return candidate
+  }
+}
+
 export interface SignupInput {
-  ownerName: string; email: string; phone: string; storeName: string; slug: string
+  ownerName: string; email: string; phone: string; storeName: string
+  /** One of INDUSTRIES' keys. */
+  industry: IndustryKey
+  /** An id from the cities table; checked against it by the service. */
+  cityId: number
   planId: string; interval: 'MONTHLY' | 'YEARLY'; password: string
   /** An optional promotion code, already normalised; checked against the offers table by the service. */
   offerCode: string | null
@@ -52,21 +78,29 @@ export const HONEYPOT_FIELD = 'website'
  */
 export function parseSignupForm(g: Getter): Parsed<SignupInput> {
   if (text(g, HONEYPOT_FIELD)) return { ok: false, error: 'We could not process this request.' }
+  // Checked in the order the fields appear on the form, so the first message matches the first field to fix.
+  const storeName = text(g, 'storeName').replace(/\s+/g, ' ')
+  if (storeName.length < 2 || storeName.length > 50 || /[<>]/.test(storeName)) return { ok: false, error: 'The store name must be 2 to 50 characters.' }
+
+  const industry = text(g, 'industry')
+  if (!isIndustry(industry)) return { ok: false, error: 'Choose the industry your store is in.' }
+
   const ownerName = text(g, 'ownerName').replace(/\s+/g, ' ')
   if (ownerName.length < 2 || ownerName.length > 60 || !/^[\p{L}\p{M}\s.'’-]+$/u.test(ownerName)) return { ok: false, error: 'Enter your full name (letters only, 2 to 60 characters).' }
 
   const email = text(g, 'email').toLowerCase()
   if (validateEmail(email) || email.length > 254) return { ok: false, error: 'Enter a valid email address.' }
 
+  const password = String(g.get('password') ?? '')
+  const pp = passwordProblem(password, email)
+  if (pp) return { ok: false, error: pp }
+
+  const city = text(g, 'cityId')
+  if (!/^[1-9]\d{0,6}$/.test(city)) return { ok: false, error: 'Choose your city from the list.' }
+  const cityId = Number(city)
+
   const phone = normalizePkMobile(text(g, 'phone'))
-  if (!phone) return { ok: false, error: 'Enter a valid Pakistani mobile number, like 0300 1234567.' }
-
-  const storeName = text(g, 'storeName').replace(/\s+/g, ' ')
-  if (storeName.length < 2 || storeName.length > 50 || /[<>]/.test(storeName)) return { ok: false, error: 'The store name must be 2 to 50 characters.' }
-
-  const slug = text(g, 'slug').toLowerCase()
-  const sp = slugProblem(slug)
-  if (sp) return { ok: false, error: sp }
+  if (!phone) return { ok: false, error: 'Enter a valid Pakistani mobile number, like 300 1234567.' }
 
   const planId = text(g, 'planId')
   if (!/^[A-Za-z0-9_-]{8,40}$/.test(planId)) return { ok: false, error: 'Choose a plan.' }
@@ -76,12 +110,10 @@ export function parseSignupForm(g: Getter): Parsed<SignupInput> {
   const offerCode = offerRaw ? normalizeCode(offerRaw) : null
   if (offerCode !== null && !validCode(offerCode)) return { ok: false, error: 'That offer code is not valid.' }
 
-  const password = String(g.get('password') ?? '')
-  const pp = passwordProblem(password, email)
-  if (pp) return { ok: false, error: pp }
-
-  if (g.get('terms') !== 'on') return { ok: false, error: 'Please accept the Terms of Service and Privacy Policy to continue.' }
-  return { ok: true, value: { ownerName, email, phone, storeName, slug, planId, interval, password, offerCode } }
+  // Accepting the terms: the form says, right above the button, that creating the store means agreeing to them, and
+  // the version accepted is recorded with the request. The hidden field proves that notice (this version) was on the page.
+  if (g.get('terms') !== TERMS_VERSION) return { ok: false, error: 'This page is out of date. Please reload it and try again.' }
+  return { ok: true, value: { ownerName, email, phone, storeName, industry, cityId, planId, interval, password, offerCode } }
 }
 
 // -------------------------------------------------------------------- tokens

@@ -17,10 +17,16 @@ test('passwords: hash, verify, reject weak', async () => {
   assert.ok(passwordProblem('aaaaaaaaaaaaaaaa', 'a@b.com'))
   assert.ok(passwordProblem('my-alice-is-here-2024', 'alice@b.com'))
   assert.equal(passwordProblem('Tr0ub4dor&3-horse-staple', 'a@b.com'), null)
+  assert.equal(passwordProblem('kite-moon', 'a@b.com'), null) // 8+ characters is enough...
+  assert.ok(passwordProblem('1234567', 'a@b.com')) // ...7 is not
+  for (const common of ['12345678', 'Password1', 'PAKISTAN786', 'qwerty123', 'iloveyou']) assert.match(passwordProblem(common, 'a@b.com')!, /too common/, common)
 })
 test('phone helpers', () => {
   assert.equal(normalizePkMobile('0300 123-4567'), '+923001234567')
   assert.equal(normalizePkMobile('12345'), null)
+  assert.equal(normalizePkMobile('300 1234567'), '+923001234567') // typed after a "+92" box
+  assert.equal(normalizePkMobile('0092 300 1234567'), '+923001234567')
+  for (const bad of ['200 1234567', '30012345678', '3001234', '0211234567']) assert.equal(normalizePkMobile(bad), null, bad)
   assert.equal(maskedName('Ali Raza'), 'Ali R.'); assert.equal(lastFour('+923001234567'), '4567')
 })
 test('tracking codes', () => {

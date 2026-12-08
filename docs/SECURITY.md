@@ -5,7 +5,7 @@ The rules this platform keeps. Read this before changing sign-in, sign-up, billi
 ## Security measures
 
 **Accounts and sign-in**
-- Passwords are hashed with scrypt; the plain password is never stored or logged. Minimum 12 characters, with a strength check (not the email, not repetitive).
+- Passwords are hashed with scrypt; the plain password is never stored or logged. Minimum 8 characters, with a strength check (not the email, not repetitive, not one of the commonest leaked passwords).
 - A sign-in creates a random session token held in an httpOnly cookie; only its hash is stored. Changing the password signs every other browser out.
 - 5 wrong passwords lock the account for 15 minutes. Every failure shows one generic message and takes the same time, so nobody can discover which emails exist.
 - Two-factor protection (authenticator app codes, RFC 6238) with single-use recovery codes. A used code cannot be replayed; wrong codes count towards the lockout. Turning it off needs the password and a current code. Lost phone and codes: `pnpm admin:reset-2fa`.
