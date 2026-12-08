@@ -8,16 +8,18 @@ import { Card, Check, Field, inputCls, primaryBtn } from '@/components/admin/ui'
 import { getPlatformStorage } from '@/lib/media/storage'
 import { formatBytes } from '@/lib/media/constants'
 import { maskSecret } from '@/lib/secrets'
-import { saveStorageAction, setServiceFeeAction } from '../actions'
+import { getHosting } from '@/lib/domains/hosting'
+import { saveHostingAction, saveStorageAction, setServiceFeeAction } from '../actions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ServicesPage() {
   const user = await requirePlatform()
   const manage = canPlatform(user.role, 'csmi.manage')
-  const [p, catalog, storage, used] = await Promise.all([
+  const [p, catalog, storage, used, hosting, pendingDomains] = await Promise.all([
     loadPlatform(30), db.serviceCatalog.findMany({ orderBy: { name: 'asc' } }), getPlatformStorage(),
     db.mediaAsset.groupBy({ by: ['storeId'], where: { provider: 'platform' }, _sum: { sizeBytes: true }, orderBy: { _sum: { sizeBytes: 'desc' } }, take: 10 }),
+    getHosting(), db.storeDomain.findMany({ where: { verifiedAt: null }, orderBy: { createdAt: 'asc' }, take: 20, select: { host: true, storeId: true, createdAt: true } }),
   ])
   const storeName = new Map(p.rows.map((r) => [r.id, r.name]))
   const totalUsed = used.reduce((n, u) => n + (u._sum.sizeBytes ?? 0), 0)
@@ -82,6 +84,33 @@ export default async function ServicesPage() {
             <p className="text-sm font-medium">Most storage used ({formatBytes(totalUsed)} by the top {used.length})</p>
             <ul className="mt-2 divide-y divide-slate-100 text-sm">
               {used.map((u) => <li key={u.storeId} className="flex justify-between py-1.5"><span>{storeName.get(u.storeId) ?? u.storeId}</span><span className="text-slate-600">{formatBytes(u._sum.sizeBytes ?? 0)} of {storage.perStoreMb.toLocaleString('en')} MB</span></li>)}
+            </ul>
+          </div>
+        )}
+      </Card>
+
+      <Card title="Store domains: hosting connection" hint="Lets store owners connect their own domain (yourshop.pk) by themselves: each domain they add is put on your Vercel project automatically, checked, and switched live when its DNS is right, with https. Without it, you add each domain in Vercel by hand and switch it live on the store's page here.">
+        <p className="mb-4 text-sm">
+          {hosting
+            ? <><span className="mr-2 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">Connected</span>Project {hosting.projectId}{hosting.teamId ? ` · team ${hosting.teamId}` : ''} · token {maskSecret(hosting.token)}</>
+            : <><span className="mr-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Not connected</span>Store owners can still add domains; you finish each one by hand.</>}
+        </p>
+        {manage && (
+          <ActionForm action={saveHostingAction} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Vercel access token" hint={hosting ? 'Leave empty to keep the saved token' : 'Vercel, Account Settings, Tokens: create one for your team'}><input name="token" type="password" autoComplete="new-password" maxLength={200} className={inputCls} /></Field>
+              <Field label="Project ID" hint="Vercel, your project, Settings, General"><input name="projectId" defaultValue={hosting?.projectId ?? process.env.VERCEL_PROJECT_ID ?? ''} maxLength={70} spellCheck={false} placeholder="prj_…" className={inputCls} /></Field>
+              <Field label="Team ID" hint="Team Settings, General. Empty for a personal account."><input name="teamId" defaultValue={hosting?.teamId ?? ''} maxLength={70} spellCheck={false} placeholder="team_…" className={inputCls} /></Field>
+            </div>
+            {hosting && <Check name="remove" label="Disconnect" hint="Domains already live keep working. New domains then need adding in Vercel by hand." />}
+            <button className={primaryBtn}>Save and test</button>
+          </ActionForm>
+        )}
+        {pendingDomains.length > 0 && (
+          <div className="mt-6">
+            <p className="text-sm font-medium">Domains not live yet</p>
+            <ul className="mt-2 divide-y divide-slate-100 text-sm">
+              {pendingDomains.map((d) => <li key={d.host} className="flex justify-between py-1.5"><span>{d.host} <span className="text-slate-500">· {storeName.get(d.storeId) ?? d.storeId}</span></span><a className="underline" href={`/csmi/stores/${d.storeId}`}>Open store</a></li>)}
             </ul>
           </div>
         )}

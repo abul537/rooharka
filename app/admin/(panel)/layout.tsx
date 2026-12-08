@@ -27,11 +27,11 @@ export default async function PanelLayout({ children }: { children: React.ReactN
 
   const allowed = ['/admin', '/admin/orders', '/admin/order-tracking', '/admin/abandoned', '/admin/returns', '/admin/discounts', '/admin/messages', '/admin/customers', '/admin/security', '/admin/support']
   if (can(admin.role, 'products.view')) allowed.push('/admin/products', '/admin/collections', '/admin/reviews')
-  if (can(admin.role, 'settings.edit')) allowed.push('/admin/storefront', '/admin/settings', '/admin/billing')
+  if (can(admin.role, 'settings.edit')) allowed.push('/admin/storefront', '/admin/domains', '/admin/settings', '/admin/billing')
   if (can(admin.role, 'staff.manage')) allowed.push('/admin/team')
   if (plan.has('pos') && can(admin.role, 'pos.sell')) allowed.push('/admin/pos')
   // Pro pages the plan does not include stay in the menu with a "Pro" mark: they open a page that explains them.
-  const pro = ([['/admin/abandoned', 'abandoned'], ['/admin/discounts', 'discounts'], ['/admin/returns', 'returns']] as const).filter(([, k]) => !plan.has(k)).map(([h]) => h)
+  const pro = ([['/admin/abandoned', 'abandoned'], ['/admin/discounts', 'discounts'], ['/admin/returns', 'returns'], ['/admin/domains', 'custom-domain']] as const).filter(([, k]) => !plan.has(k)).map(([h]) => h)
 
   return (
     <div className="lg:flex min-h-screen bg-slate-50">

@@ -23,6 +23,8 @@ import { parseBanner } from '@/lib/banners/rules'
 import { getPlatformStorage, savePlatformStorage, signSiteUpload, verifySiteUpload } from '@/lib/media/storage'
 import { parseStorageForm } from '@/lib/media/storage-rules'
 import { testConnection } from '@/lib/services/connection-test'
+import { getHosting, saveHosting, testHosting } from '@/lib/domains/hosting'
+import { parseHostingForm } from '@/lib/domains/connect-rules'
 import type { SignedUpload, UploadReport } from '@/lib/media/cloudinary'
 import { parseSiteForm } from '@/lib/site/rules'
 import { resetSiteContent, saveSiteContent } from '@/lib/site/store'
@@ -166,7 +168,7 @@ export async function addDomainAction(_: ActionState, fd: FormData): Promise<Act
     const p = parseDomainInput(str(fd, 'host'))
     if (!p.ok) throw new CsmiError(p.error)
     const d = await addDomain(storeId, p.host)
-    return { message: `${d.host} added. It is OFF until you point it at the platform and switch it live.`, storeId, entity: 'StoreDomain', entityId: d.id, after: { host: d.host } }
+    return { message: `${d.host} added${(await getHosting()) ? ' and connected to our hosting' : ''}. It goes live by itself once its DNS points here (the store owner sees the records on their Domains page); you can also switch it live by hand.`, storeId, entity: 'StoreDomain', entityId: d.id, after: { host: d.host } }
   }, [`/csmi/stores/${storeId}`])
 }
 
@@ -344,4 +346,21 @@ export async function siteMediaSignAction(): Promise<{ upload: SignedUpload } | 
 export async function siteMediaSaveAction(report: Partial<UploadReport>): Promise<{ url: string } | { error: string }> {
   const g = await platformOrError('csmi.manage'); if ('error' in g) return g
   try { return await verifySiteUpload(report ?? {}) } catch (e) { console.error('[csmi media save]', e); return { error: 'Could not check the upload. Please try again.' } }
+}
+
+// ------------------------------------------------------------------ hosting connection (store domains)
+export async function saveHostingAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return manage('hosting.settings', async () => {
+    const saved = await getHosting()
+    const v = must(parseHostingForm(fd, saved))
+    let name = ''
+    if (v) {
+      // Only a connection Vercel accepts is saved: a wrong token would stop every store's domain from connecting.
+      const t = await testHosting(v)
+      if (!t.ok) throw new CsmiError(t.error)
+      name = t.name
+    }
+    await saveHosting(v)
+    return { message: v ? `Connected to the Vercel project “${name}”. Domains that store owners add are now connected automatically.` : 'Hosting connection removed. New domains must be added in Vercel by hand.', entity: 'PlatformSetting', entityId: 'hosting', after: { connected: !!v, projectId: v?.projectId ?? null } }
+  }, ['/csmi/services'])
 }

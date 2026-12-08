@@ -17,6 +17,7 @@ const ITEMS = [
   { href: '/admin/reviews', label: 'Reviews' },
   { href: '/admin/customers', label: 'Customers' },
   { href: '/admin/storefront', label: 'Storefront' },
+  { href: '/admin/domains', label: 'Domain' },
   { href: '/admin/settings', label: 'Settings' },
   { href: '/admin/team', label: 'Team' },
   { href: '/admin/billing', label: 'Plan and billing' },

@@ -90,7 +90,8 @@ test('code review: each Pro feature is checked on the server where it acts', () 
   has('app/admin/(panel)/products/import/actions.ts', /featureProblem\(g\.admin\.storeId, 'product-import'\)/)
   has('app/admin/(panel)/products/[id]/actions.ts', /featureProblem\(admin\.storeId, 'product-designs'\)/)
   has('app/(shop)/product/[slug]/page.tsx', /hasFeature\(store\.id, 'product-designs'\)\) \? product\.pageDesign : null/)
-  has('lib/csmi/manage.ts', /hasFeature\(storeId, 'custom-domain'\)/)
+  has('lib/domains/service.ts', /hasFeature\(storeId, 'custom-domain'\)/) // CSMI and the store owner's Domains page both add domains here
+  has('lib/csmi/manage.ts', /export \{ addDomain, removeDomain \} from '@\/lib\/domains\/service'/)
   has('app/csmi/(panel)/support/page.tsx', /hasFeature\(id, 'priority-support'\)/)
   // The product limit, on all three ways a product is made.
   assert.equal((readFileSync('lib/admin/products.ts', 'utf8').match(/productRoomProblem\(admin\.storeId, 1\)/g) ?? []).length, 2)
