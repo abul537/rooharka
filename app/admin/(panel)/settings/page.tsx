@@ -250,7 +250,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   )
   else if (tab === 'connections' && services) { const pixels = readPixels(await loadExtra(admin.storeId)); content = (
     <>
-      <Card title="Photos and videos" hint="Product photos and videos are stored in your own Cloudinary account, so you stay in control of cost and files. Cloudinary has a free plan.">
+      <Card title="Photos and videos" hint="Optional. You can already upload photos and videos from your phone or computer: they go into the storage included with your plan. Connect your own Cloudinary account only if you want unlimited space and full control of your files (Cloudinary has a free plan); new uploads then go there.">
         <div className="space-y-4">
           {SERVICES.filter((d) => d.key === 'cloudinary').map((d) => <ServiceCard key={d.key} def={d} view={services.get(d.key)!} />)}
         </div>

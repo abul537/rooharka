@@ -281,7 +281,7 @@ test('the media library and the newsletter list never leave their store', () => 
   const queries = [...media.matchAll(/db\.mediaAsset\.(findMany|findFirst|updateMany|create)\(\{ (where|data): \{([^}]*)/g)]
   assert.ok(queries.length >= 5)
   for (const q of queries) assert.match(q[3], /storeId/, q[0])
-  assert.match(media, /verifyUpload\(report, c, storeId\)/, 'an upload is proven to be this store’s before it is saved')
+  assert.match(media, /verifyStoreUpload\(storeId, report\)/, 'an upload is proven to be this store’s before it is saved')
   assert.match(media, /if \(!verdict\.ok\) \{ await remove\(\)/, 'a refused upload is deleted, not left behind')
   const actions = readFileSync('app/admin/(panel)/storefront/media-actions.ts', 'utf8')
   assert.equal([...actions.matchAll(/export async function/g)].length, [...actions.matchAll(/await adminOrError\('settings\.edit'\)/g)].length, 'every media action checks the admin first')

@@ -3,28 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { themeMediaListAction, themeMediaSaveAction, themeMediaSignAction, themeVideoApproveAction } from '@/app/admin/(panel)/storefront/media-actions'
 import type { LibraryItem } from '@/lib/theme/media'
-import { classifyFile } from '@/lib/media/constants'
+import { classifyFile, formatBytes } from '@/lib/media/constants'
+import { sendFile } from '@/components/media/send-file'
+import type { StorageStatus } from '@/lib/media/storage'
 import { shrinkImage } from '@/lib/media/shrink'
 import { imageVariant, videoPoster } from '@/lib/media/urls'
 import { VIDEO_MAX_BYTES, VIDEO_MAX_SECONDS } from '@/lib/theme/schema'
 import { inputCls, primaryBtn } from '@/components/admin/ui'
 
-/** Sends a file straight from the browser to the store's Cloudinary account, reporting progress. */
-function send(url: string, form: FormData, onProgress: (p: number) => void): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', url)
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100))
-    xhr.onerror = () => reject(new Error('The upload was interrupted. Check your connection and try again.'))
-    xhr.onload = () => {
-      let body: Record<string, unknown> = {}
-      try { body = JSON.parse(xhr.responseText) } catch { /* not JSON */ }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body)
-      else reject(new Error((body.error as { message?: string } | undefined)?.message ?? `Cloudinary refused the file (${xhr.status}).`))
-    }
-    xhr.send(form)
-  })
-}
 /** How long a video file is, measured in the browser before anything is uploaded (the server measures again). */
 function secondsOf(file: File): Promise<number | null> {
   return new Promise((resolve) => {
@@ -41,7 +27,8 @@ function secondsOf(file: File): Promise<number | null> {
  */
 export default function MediaPicker({ kind, onPick, onClose }: { kind: 'image' | 'video'; onPick: (url: string, bytes: number | null) => void; onClose: () => void }) {
   const [items, setItems] = useState<LibraryItem[] | null>(null)
-  const [cloudReady, setCloudReady] = useState(true)
+  const [storage, setStorage] = useState<StorageStatus | null>(null)
+  const cloudReady = storage?.ready ?? true
   const [note, setNote] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [address, setAddress] = useState('')
@@ -52,7 +39,7 @@ export default function MediaPicker({ kind, onPick, onClose }: { kind: 'image' |
 
   useEffect(() => {
     let live = true
-    themeMediaListAction(video ? 'VIDEO' : 'IMAGE').then((r) => { if (!live) return; if ('error' in r) { setNote(r.error); setItems([]) } else { setItems(r.items); setCloudReady(r.cloudReady) } }).catch(() => live && (setNote('Could not load your library. Close this box and try again.'), setItems([])))
+    themeMediaListAction(video ? 'VIDEO' : 'IMAGE').then((r) => { if (!live) return; if ('error' in r) { setNote(r.error); setItems([]) } else { setItems(r.items); setStorage(r.storage) } }).catch(() => live && (setNote('Could not load your library. Close this box and try again.'), setItems([])))
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && close.current()
     window.addEventListener('keydown', esc)
     return () => { live = false; window.removeEventListener('keydown', esc) }
@@ -74,11 +61,9 @@ export default function MediaPicker({ kind, onPick, onClose }: { kind: 'image' |
     }
     try {
       setBusy('Preparing…')
-      const signed = await themeMediaSignAction(kind)
+      const signed = await themeMediaSignAction(kind, file.size)
       if ('error' in signed) return setNote(signed.error)
-      const u = signed.upload, form = new FormData()
-      form.append('file', file); form.append('api_key', u.apiKey); form.append('timestamp', String(u.timestamp)); form.append('folder', u.folder); form.append('signature', u.signature)
-      const reply = await send(u.uploadUrl, form, (p) => setBusy(`Uploading… ${p}%`))
+      const reply = await sendFile(signed.upload, file, (p) => setBusy(`Uploading… ${p}%`))
       setBusy(video ? 'Checking the video…' : 'Saving…')
       const saved = await themeMediaSaveAction(reply as never, seconds)
       if ('error' in saved) return setNote(saved.error)
@@ -106,10 +91,11 @@ export default function MediaPicker({ kind, onPick, onClose }: { kind: 'image' |
         <div className="space-y-4 overflow-y-auto p-4">
           <div className="flex flex-wrap items-center gap-3">
             <input ref={fileRef} type="file" accept={video ? 'video/mp4,video/webm' : 'image/jpeg,image/png,image/webp,image/avif,image/gif'} className="sr-only" id="mp-file" onChange={(e) => upload(e.target.files?.[0])} disabled={!!busy || !cloudReady} />
-            <label htmlFor="mp-file" className={`${primaryBtn} cursor-pointer ${busy || !cloudReady ? 'pointer-events-none opacity-50' : ''}`}>{busy ?? (video ? 'Upload a video' : 'Upload a picture')}</label>
+            <label htmlFor="mp-file" className={`${primaryBtn} cursor-pointer ${busy || !cloudReady ? 'pointer-events-none opacity-50' : ''}`}>{busy ?? (video ? 'Upload a video from your device' : 'Upload a picture from your device')}</label>
             <span className="text-xs text-slate-500">{video ? `MP4 or WebM, at most ${VIDEO_MAX_SECONDS} seconds and ${VIDEO_MAX_BYTES / 1024 / 1024} MB. Checked before it is kept.` : 'JPG, PNG or WebP, up to 10 MB. You choose its shape in the section, not here.'}</span>
           </div>
-          {!cloudReady && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Uploading needs your own Cloudinary account. Connect it under Settings, then come back.{!video && ' Until then you can paste a picture address below.'}</p>}
+          {!cloudReady && <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">Uploading is not switched on yet. You can connect your own Cloudinary account under Settings.{!video && ' Until then you can paste a picture address below.'}</p>}
+          {storage?.ready && !storage.own && <p className="text-xs text-slate-500">Storage used: {formatBytes(storage.usedBytes)} of {formatBytes(storage.limitBytes)}</p>}
           {note && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{note}</p>}
           {!video && (
             <div className="flex gap-2">

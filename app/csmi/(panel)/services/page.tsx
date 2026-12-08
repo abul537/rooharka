@@ -4,14 +4,23 @@ import { canPlatform } from '@/lib/csmi/rules'
 import { loadPlatform } from '@/lib/csmi/data'
 import { formatPrice } from '@/lib/format'
 import ActionForm from '@/components/admin/ActionForm'
-import { setServiceFeeAction } from '../actions'
+import { Card, Check, Field, inputCls, primaryBtn } from '@/components/admin/ui'
+import { getPlatformStorage } from '@/lib/media/storage'
+import { formatBytes } from '@/lib/media/constants'
+import { maskSecret } from '@/lib/secrets'
+import { saveStorageAction, setServiceFeeAction } from '../actions'
 
 export const dynamic = 'force-dynamic'
 
 export default async function ServicesPage() {
   const user = await requirePlatform()
   const manage = canPlatform(user.role, 'csmi.manage')
-  const [p, catalog] = await Promise.all([loadPlatform(30), db.serviceCatalog.findMany({ orderBy: { name: 'asc' } })])
+  const [p, catalog, storage, used] = await Promise.all([
+    loadPlatform(30), db.serviceCatalog.findMany({ orderBy: { name: 'asc' } }), getPlatformStorage(),
+    db.mediaAsset.groupBy({ by: ['storeId'], where: { provider: 'platform' }, _sum: { sizeBytes: true }, orderBy: { _sum: { sizeBytes: 'desc' } }, take: 10 }),
+  ])
+  const storeName = new Map(p.rows.map((r) => [r.id, r.name]))
+  const totalUsed = used.reduce((n, u) => n + (u._sum.sizeBytes ?? 0), 0)
   const usage = new Map(p.services.map((s) => [s.key, s]))
 
   return (
@@ -47,6 +56,36 @@ export default async function ServicesPage() {
           </tbody>
         </table>
       </div>
+
+      <Card title="Built-in photo and video storage" hint="One Cloudinary account of yours that every store can upload into from its phone or computer, without making an account of its own. A store that connects its own Cloudinary uses that instead. Files go straight from the owner's browser to this account; each store has its own folder and a storage allowance.">
+        <p className="mb-4 text-sm">
+          {storage.creds
+            ? <><span className="mr-2 inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">On</span>Account <strong>{storage.creds.cloudName}</strong> · API key {maskSecret(storage.creds.apiKey)} · {storage.perStoreMb.toLocaleString('en')} MB per store</>
+            : <><span className="mr-2 inline-block rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-medium text-amber-800">Off</span>Stores can only upload if they connect their own Cloudinary; everyone else pastes links.</>}
+        </p>
+        {manage && (
+          <ActionForm action={saveStorageAction} className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Cloud name" hint="Top of your Cloudinary dashboard"><input name="cloudName" autoComplete="off" spellCheck={false} maxLength={60} placeholder={storage.creds?.cloudName ?? ''} className={inputCls} /></Field>
+              <Field label="API key"><input name="apiKey" autoComplete="off" inputMode="numeric" maxLength={24} className={inputCls} /></Field>
+              <Field label="API secret" hint={storage.creds ? 'Leave all three empty to keep the saved account' : 'Stored encrypted; never shown again'}><input name="apiSecret" type="password" autoComplete="new-password" maxLength={64} className={inputCls} /></Field>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Storage per store (MB)" hint="50 to 100000. A store that is full is asked to remove files or connect its own account."><input name="perStoreMb" inputMode="numeric" required defaultValue={storage.perStoreMb} className={inputCls} /></Field>
+            </div>
+            {storage.creds && <Check name="remove" label="Switch built-in storage off" hint="Stores can no longer upload into it. Files already uploaded keep showing." />}
+            <button className={primaryBtn}>Save and test</button>
+          </ActionForm>
+        )}
+        {used.length > 0 && (
+          <div className="mt-6">
+            <p className="text-sm font-medium">Most storage used ({formatBytes(totalUsed)} by the top {used.length})</p>
+            <ul className="mt-2 divide-y divide-slate-100 text-sm">
+              {used.map((u) => <li key={u.storeId} className="flex justify-between py-1.5"><span>{storeName.get(u.storeId) ?? u.storeId}</span><span className="text-slate-600">{formatBytes(u._sum.sizeBytes ?? 0)} of {storage.perStoreMb.toLocaleString('en')} MB</span></li>)}
+            </ul>
+          </div>
+        )}
+      </Card>
     </div>
   )
 }

@@ -20,6 +20,10 @@ import { decideService, decideShop } from '@/lib/approvals/service'
 import { parsePosMode, parseStoreStaffLimit } from '@/lib/entitlements/rules'
 import { parseOffer } from '@/lib/offers/rules'
 import { parseBanner } from '@/lib/banners/rules'
+import { getPlatformStorage, savePlatformStorage, signSiteUpload, verifySiteUpload } from '@/lib/media/storage'
+import { parseStorageForm } from '@/lib/media/storage-rules'
+import { testConnection } from '@/lib/services/connection-test'
+import type { SignedUpload, UploadReport } from '@/lib/media/cloudinary'
 import { parseSiteForm } from '@/lib/site/rules'
 import { resetSiteContent, saveSiteContent } from '@/lib/site/store'
 import { parseClient } from '@/lib/showcase/rules'
@@ -312,4 +316,32 @@ export async function saveEntitlementsAction(_: ActionState, fd: FormData): Prom
     const r = await setStoreEntitlements(storeId, { staffLimit: limit.value, posMode, featureOverrides: own.value })
     return { message: `Saved for ${r.name}. It takes effect on the next page the store opens.`, storeId, entity: 'Store', entityId: storeId, after: { staffLimit: limit.value, posMode, featureOverrides: own.value, was: r.before } }
   }, ['/csmi/stores', `/csmi/stores/${storeId}`])
+}
+
+// ------------------------------------------------------------------ built-in photo and video storage
+export async function saveStorageAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  return manage('storage.settings', async () => {
+    const saved = (await getPlatformStorage()).creds
+    const v = must(parseStorageForm(fd, !!saved))
+    if (v.creds) {
+      // Only an account Cloudinary accepts is saved: a typo here would break every store's uploads.
+      const t = await testConnection('cloudinary', v.creds, {})
+      if (!t.ok) throw new CsmiError(t.error)
+    }
+    await savePlatformStorage(v)
+    const msg = v.creds === null ? 'Built-in storage is switched off. Stores can still paste links or use their own Cloudinary; files already uploaded keep working.'
+      : `Saved. Stores without their own Cloudinary can now upload photos and videos (${v.perStoreMb} MB each).`
+    return { message: msg, entity: 'PlatformSetting', entityId: 'media-storage', after: { configured: v.creds === undefined ? !!saved : !!v.creds, perStoreMb: v.perStoreMb } }
+  }, ['/csmi/services'])
+}
+
+/** Uploading a picture of the public site itself (sign-up photo, client logos): step 1, a signature. */
+export async function siteMediaSignAction(): Promise<{ upload: SignedUpload } | { error: string }> {
+  const g = await platformOrError('csmi.manage'); if ('error' in g) return g
+  try { return await signSiteUpload() } catch (e) { console.error('[csmi media sign]', e); return { error: 'Could not prepare the upload. Please try again.' } }
+}
+/** Step 2: the upload is verified and its address returned for the field. */
+export async function siteMediaSaveAction(report: Partial<UploadReport>): Promise<{ url: string } | { error: string }> {
+  const g = await platformOrError('csmi.manage'); if ('error' in g) return g
+  try { return await verifySiteUpload(report ?? {}) } catch (e) { console.error('[csmi media save]', e); return { error: 'Could not check the upload. Please try again.' } }
 }

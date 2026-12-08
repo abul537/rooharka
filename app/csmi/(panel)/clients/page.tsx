@@ -2,6 +2,8 @@ import { db } from '@/lib/db'
 import { requirePlatform } from '@/lib/csmi/guard'
 import { canPlatform } from '@/lib/csmi/rules'
 import ActionForm from '@/components/admin/ActionForm'
+import SiteImageField from '@/components/csmi/SiteImageField'
+import { getPlatformStorage } from '@/lib/media/storage'
 import { Card, Check, Field, inputCls, primaryBtn } from '@/components/admin/ui'
 import { deleteClientAction, saveClientAction } from '../actions'
 
@@ -10,7 +12,7 @@ export const dynamic = 'force-dynamic'
 export default async function ClientsPage() {
   const user = await requirePlatform()
   const manage = canPlatform(user.role, 'csmi.manage')
-  const clients = await db.showcaseClient.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] })
+  const [clients, storage] = await Promise.all([db.showcaseClient.findMany({ orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] }), getPlatformStorage()])
 
   const form = (c?: (typeof clients)[number]) => (
     <ActionForm action={saveClientAction} className="grid sm:grid-cols-4 gap-3 items-end">
@@ -18,7 +20,7 @@ export default async function ClientsPage() {
       <div className="sm:col-span-2"><Field label="Business name"><input name="name" defaultValue={c?.name ?? ''} required maxLength={60} className={inputCls} /></Field></div>
       <Field label="Order" hint="Lowest first"><input name="sortOrder" inputMode="numeric" defaultValue={c?.sortOrder ?? 0} className={inputCls} /></Field>
       <Check name="isVisible" label="Show on site" defaultChecked={c?.isVisible ?? true} />
-      <div className="sm:col-span-2"><Field label="Logo image address (optional)" hint="https://… A name is shown if empty"><input name="logoUrl" defaultValue={c?.logoUrl ?? ''} maxLength={400} className={inputCls} /></Field></div>
+      <div className="sm:col-span-2"><Field label="Logo (optional)" hint={storage.creds ? 'Upload from your device or paste an address. A name is shown if empty.' : 'https://… A name is shown if empty.'}><SiteImageField name="logoUrl" defaultValue={c?.logoUrl ?? ''} maxLength={400} label="Logo" uploadReady={!!storage.creds} /></Field></div>
       <div className="sm:col-span-2"><Field label="Website (optional)"><input name="website" defaultValue={c?.website ?? ''} maxLength={300} className={inputCls} /></Field></div>
       <div className="sm:col-span-3"><Field label="Testimonial (optional)" hint="Only if they agreed. Up to 240 characters."><input name="quote" defaultValue={c?.quote ?? ''} maxLength={240} className={inputCls} /></Field></div>
       <Field label="Who said it"><input name="person" defaultValue={c?.person ?? ''} maxLength={60} placeholder="Ayesha Khan, owner" className={inputCls} /></Field>

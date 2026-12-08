@@ -1,5 +1,7 @@
 import { industryLabel } from '@/lib/signup/industries'
 import Link from 'next/link'
+import SiteImageField from '@/components/csmi/SiteImageField'
+import { getPlatformStorage } from '@/lib/media/storage'
 import { db } from '@/lib/db'
 import { requirePlatform } from '@/lib/csmi/guard'
 import { canPlatform } from '@/lib/csmi/rules'
@@ -19,12 +21,13 @@ export default async function SignupAdminPage() {
   const manage = canPlatform(user.role, 'csmi.manage')
   const now = new Date()
   const since = startOfPktDay(29, now)
-  const [s, plans, pending, byStatus, recent] = await Promise.all([
+  const [s, plans, pending, byStatus, recent, storage] = await Promise.all([
     getPlatformSettings(),
     db.plan.findMany({ select: { id: true, name: true, isActive: true } }),
     db.signupRequest.findMany({ where: { status: 'PENDING_APPROVAL', expiresAt: { gt: now } }, orderBy: { createdAt: 'asc' }, take: 100 }),
     db.signupRequest.groupBy({ by: ['status'], where: { createdAt: { gte: since } }, _count: { _all: true } }),
     db.signupRequest.findMany({ where: { status: 'COMPLETED', createdAt: { gte: since } }, orderBy: { createdAt: 'desc' }, take: 20 }),
+    getPlatformStorage(),
   ])
   const stores = await db.store.findMany({ where: { id: { in: recent.map((r) => r.storeId).filter((x): x is string => !!x) } }, select: { id: true, name: true, status: true } })
   const storeOf = new Map<string, { id: string; name: string; status: string }>(stores.map((x: { id: string; name: string; status: string }) => [x.id, x]))
@@ -77,7 +80,7 @@ export default async function SignupAdminPage() {
               <Field label="Support email"><input name="supportEmail" type="email" defaultValue={s.supportEmail} maxLength={120} className={inputCls} /></Field>
               <Field label="Support WhatsApp"><input name="supportWhatsapp" defaultValue={s.supportWhatsapp} placeholder="0300 1234567" className={inputCls} /></Field>
             </div>
-            <Field label="Sign-up page photo" hint="Optional. The picture behind the sign-up form: an https:// address of a large, calm photo (for example a shop owner at work). Empty = a plain dark background."><input name="signupImage" type="url" defaultValue={s.signupImage} maxLength={500} placeholder="https://…/photo.jpg" className={inputCls} /></Field>
+            <Field label="Sign-up page photo" hint="Optional. The picture behind the sign-up form: a large, calm photo (for example a shop owner at work). Upload it or paste an https:// address. Empty = a plain dark background."><SiteImageField name="signupImage" defaultValue={s.signupImage} label="Sign-up page photo" uploadReady={!!storage.creds} /></Field>
             <Field label="How store owners pay you" hint="Shown on their Billing page next to each invoice: bank account, JazzCash or EasyPaisa number, name to pay."><textarea name="paymentInstructions" rows={4} maxLength={1000} defaultValue={s.paymentInstructions} className={inputCls} /></Field>
           </fieldset>
           {manage && <button className={primaryBtn}>Save settings</button>}

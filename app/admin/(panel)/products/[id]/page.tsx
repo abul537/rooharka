@@ -15,7 +15,7 @@ import { COUNTRY_CODES, countryName, descriptionHtml, htmlToText, isWeightUnit, 
 import { duplicateProductAction } from '../actions'
 import { PRODUCT_DESIGN_LABEL } from '@/lib/theme/schema'
 import { listCategories } from '@/lib/admin/categories'
-import { loadServiceViews } from '@/lib/services/store-services'
+import { storageStatus } from '@/lib/media/storage'
 import { COUNT_UNITS, fromBase, getUnit } from '@/lib/units/registry'
 import { optionGroupsToText, readOptionGroups, readOptionValues } from '@/lib/variants/rules'
 import { PAIR_TYPES, SECTION_TYPES, SECTION_TYPE_LABEL, sectionItemsToText, type SectionType } from '@/lib/admin/product-rules'
@@ -35,13 +35,12 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
   const admin = await requireAdmin('products.view')
   const plan = await loadPlanAccess(admin.storeId)
   const [{ id }, { created, copied }] = await Promise.all([params, searchParams])
-  const [p, cats, media, sections, services, org, shop, videoMax] = await Promise.all([
+  const [p, cats, media, sections, storage, org, shop, videoMax] = await Promise.all([
     getProductForEdit(admin.storeId, id), // every query below is scoped to this store
-    listCategories(admin.storeId), listMedia(admin.storeId, id), loadSections(admin.storeId, id), loadServiceViews(admin.storeId), listOrganisation(admin.storeId), headers().then((h) => shopOriginFor(admin.storeId, h.get('host'))), videoLimitBytes(admin.storeId),
+    listCategories(admin.storeId), listMedia(admin.storeId, id), loadSections(admin.storeId, id), storageStatus(admin.storeId), listOrganisation(admin.storeId), headers().then((h) => shopOriginFor(admin.storeId, h.get('host'))), videoLimitBytes(admin.storeId),
   ])
   if (!p) notFound()
   const editable = can(admin.role, 'products.edit')
-  const cloud = services.get('cloudinary')
   const unit = getUnit(p.unitCode)
   const measured = p.type === 'MEASURABLE' && !!unit
   const simple = p.type === 'SIMPLE'
@@ -67,7 +66,7 @@ export default async function EditProduct({ params, searchParams }: { params: Pr
 
       <Card title="Photos and videos" hint="The first photo is the main picture. Use the arrows to change the order customers see.">
         {editable
-          ? <MediaManager productId={p.id} items={media} cloudReady={!!cloud?.enabled && cloud.configured} maxItems={12} videoMaxMb={Math.round(videoMax / 1024 / 1024)} />
+          ? <MediaManager productId={p.id} items={media} storage={storage} maxItems={12} videoMaxMb={Math.round(videoMax / 1024 / 1024)} />
           : <p className="text-sm text-slate-500">{media.length} file(s).</p>}
       </Card>
 

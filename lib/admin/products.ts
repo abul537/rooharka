@@ -388,7 +388,7 @@ export async function listMedia(storeId: string, productId: string) {
   return rows.map((r) => ({ id: r.id, isPrimary: r.isPrimary, assetId: r.media.id, kind: r.media.kind as 'IMAGE' | 'VIDEO', url: r.media.url, alt: r.media.alt ?? '', provider: r.media.provider }))
 }
 
-export async function attachMedia(admin: StoreAdmin, productId: string, a: { kind: 'IMAGE' | 'VIDEO'; url: string; mimeType: string; provider: 'cloudinary' | 'external'; publicId?: string; bytes?: number; width?: number | null; height?: number | null }) {
+export async function attachMedia(admin: StoreAdmin, productId: string, a: { kind: 'IMAGE' | 'VIDEO'; url: string; mimeType: string; provider: 'cloudinary' | 'platform' | 'external'; publicId?: string; bytes?: number; width?: number | null; height?: number | null }) {
   return db.$transaction(async (tx) => {
     await ownedProduct(tx, admin, productId)
     const existing = await tx.productMedia.findMany({ where: { productId }, orderBy: { sortOrder: 'asc' }, select: { sortOrder: true, isPrimary: true, media: { select: { url: true, kind: true } } } })

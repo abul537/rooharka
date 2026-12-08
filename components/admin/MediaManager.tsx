@@ -4,7 +4,9 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import ActionForm from '@/components/admin/ActionForm'
 import { inputCls } from '@/components/admin/ui'
-import { classifyFile } from '@/lib/media/constants'
+import { classifyFile, formatBytes } from '@/lib/media/constants'
+import { sendFile } from '@/components/media/send-file'
+import type { StorageStatus } from '@/lib/media/storage'
 import { shrinkImage } from '@/lib/media/shrink'
 import { imageVariant, videoPoster } from '@/lib/media/urls'
 import {
@@ -16,28 +18,12 @@ export interface MediaItem { id: string; isPrimary: boolean; kind: 'IMAGE' | 'VI
 type Job = { name: string; percent: number; error?: string; done?: boolean }
 const btn = 'rounded border border-slate-300 px-2 py-1 text-xs disabled:opacity-40'
 
-/** Uploads straight from the browser to the owner's Cloudinary account (with progress), then registers the file. */
-function upload(url: string, form: FormData, onProgress: (p: number) => void): Promise<Record<string, unknown>> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', url)
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100))
-    xhr.onerror = () => reject(new Error('The upload was interrupted. Check your connection and try again.'))
-    xhr.onload = () => {
-      let body: Record<string, unknown> = {}
-      try { body = JSON.parse(xhr.responseText) } catch { /* not JSON */ }
-      if (xhr.status >= 200 && xhr.status < 300) resolve(body)
-      else reject(new Error((body.error as { message?: string } | undefined)?.message ?? `Cloudinary refused the file (${xhr.status}).`))
-    }
-    xhr.send(form)
-  })
-}
-
-export default function MediaManager({ productId, items, cloudReady, maxItems, videoMaxMb = 20 }: { productId: string; items: MediaItem[]; cloudReady: boolean; maxItems: number; videoMaxMb?: number }) {
+export default function MediaManager({ productId, items, storage, maxItems, videoMaxMb = 20 }: { productId: string; items: MediaItem[]; storage: StorageStatus; maxItems: number; videoMaxMb?: number }) {
   const router = useRouter()
   const fileRef = useRef<HTMLInputElement>(null)
   const [jobs, setJobs] = useState<Job[]>([])
   const [busy, setBusy] = useState(false)
+  const [dragFiles, setDragFiles] = useState(false)
   // Drag-and-drop ordering: `order` is what is on screen while dragging; it is saved when the file is dropped.
   const [order, setOrder] = useState<string[] | null>(null)
   const [dragId, setDragId] = useState<string | null>(null)
@@ -65,15 +51,11 @@ export default function MediaManager({ productId, items, cloudReady, maxItems, v
     if (!check.ok) return patch(i, { error: check.error })
     if (check.type === 'video' && file.size > videoMaxMb * 1024 * 1024) return patch(i, { error: `${file.name}: videos can be at most ${videoMaxMb} MB on your plan.` })
     try {
-      const signed = await signMediaUploadAction(check.type)
-      if ('error' in signed) return patch(i, { error: signed.error })
-      const u = signed.upload
-      const form = new FormData()
-      form.append('file', file); form.append('api_key', u.apiKey); form.append('timestamp', String(u.timestamp))
-      form.append('folder', u.folder); form.append('signature', u.signature)
-      const reply = await upload(u.uploadUrl, form, (percent) => patch(i, { percent }))
+      const signed = await signMediaUploadAction(check.type, file.size)
+      if ('error' in signed) return patch(i, { error: `${file.name}: ${signed.error}` })
+      const reply = await sendFile(signed.upload, file, (percent) => patch(i, { percent }))
       const res = await attachUploadedMediaAction(productId, reply as never)
-      if (res?.error) return patch(i, { error: res.error })
+      if (res?.error) return patch(i, { error: `${file.name}: ${res.error}` })
       patch(i, { percent: 100, done: true })
     } catch (e) {
       patch(i, { error: (e as Error).message })
@@ -81,7 +63,7 @@ export default function MediaManager({ productId, items, cloudReady, maxItems, v
   }
 
   async function onPick(files: FileList | null) {
-    if (!files || files.length === 0) return
+    if (!files || files.length === 0 || busy) return
     const list = [...files].slice(0, Math.max(0, maxItems - items.length))
     if (list.length < files.length) setJobs([{ name: '', percent: 0, error: `Only ${maxItems} photos and videos fit on one product.` }])
     else setJobs(list.map((f) => ({ name: f.name, percent: 0 })))
@@ -133,15 +115,22 @@ export default function MediaManager({ productId, items, cloudReady, maxItems, v
 
       {items.length < maxItems && (
         <div className="space-y-4 rounded-lg bg-slate-50 p-4">
-          {cloudReady ? (
-            <div>
-              <label className="block text-sm font-medium mb-1">Upload photos or videos</label>
-              <input ref={fileRef} type="file" multiple disabled={busy} onChange={(e) => onPick(e.target.files)}
-                accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" className="block text-sm" />
-              <p className="text-xs text-slate-500 mt-1">Photos (JPG, PNG, WebP, GIF) up to 10 MB, videos (MP4) up to {videoMaxMb} MB. You can pick several at once.</p>
+          {storage.ready ? (
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragFiles(true) }} onDragLeave={() => setDragFiles(false)}
+              onDrop={(e) => { e.preventDefault(); setDragFiles(false); void onPick(e.dataTransfer.files) }}
+              className={`rounded-xl border-2 border-dashed p-5 text-center transition ${dragFiles ? 'border-slate-900 bg-white' : 'border-slate-300'}`}>
+              <input ref={fileRef} id={`up-${productId}`} type="file" multiple disabled={busy} onChange={(e) => onPick(e.target.files)} className="sr-only"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime" />
+              <label htmlFor={`up-${productId}`} className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 ${busy ? 'pointer-events-none opacity-50' : ''}`}>
+                {busy ? 'Uploading…' : 'Upload from your device'}
+              </label>
+              <p className="mt-2 text-sm text-slate-600">or drag photos and videos here</p>
+              <p className="mt-1 text-xs text-slate-500">Photos (JPG, PNG, WebP, GIF) up to 10 MB, videos (MP4) up to {videoMaxMb} MB. You can pick several at once; big photos are made lighter automatically.</p>
+              {!storage.own && <p className="mt-2 text-xs text-slate-500">Storage used: {formatBytes(storage.usedBytes)} of {formatBytes(storage.limitBytes)}</p>}
             </div>
           ) : (
-            <p className="text-sm text-amber-800">To upload files, connect Cloudinary in <a className="underline" href="/admin/settings?tab=connections">Settings</a>. Until then you can paste a link below.</p>
+            <p className="text-sm text-amber-800">Uploading is not switched on yet. You can paste a link below, or connect your own Cloudinary account in <a className="underline" href="/admin/settings?tab=connections">Settings</a>.</p>
           )}
           {jobs.length > 0 && (
             <ul className="space-y-1 text-sm" aria-live="polite">

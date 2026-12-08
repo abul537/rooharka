@@ -13,8 +13,8 @@ import { optionCapProblem } from '@/lib/admin/product-mvp'
 import { withTaxonomyPath } from '@/lib/taxonomy/apply'
 import type { ProductKind } from '@/lib/units/quantity'
 import { reorderMedia, videoLimitBytes, addVariant, attachMedia, deleteProduct, generateVariants, deleteVariant, moveMedia, removeMedia, saveProduct, saveSections, setMediaAlt, setPrimaryMedia } from '@/lib/admin/products'
-import { getServiceSecrets } from '@/lib/services/store-services'
-import { createUploadSignature, parseExternalMediaUrl, verifyUpload, type SignedUpload, type UploadReport } from '@/lib/media/cloudinary'
+import { parseExternalMediaUrl, type SignedUpload, type UploadReport } from '@/lib/media/cloudinary'
+import { signStoreUpload, verifyStoreUpload } from '@/lib/media/storage'
 import { destroyCloudFiles } from '@/lib/media/cloud-cleanup'
 import { PRODUCT_DESIGNS, PRODUCT_DESIGN_LABEL } from '@/lib/theme/schema'
 import type { ActionState } from '@/components/admin/ActionForm'
@@ -145,38 +145,39 @@ export async function deleteProductAction(_: ActionState, fd: FormData): Promise
 // ------------------------------------------------------------------------------------ media
 export type SignResult = { upload: SignedUpload } | { error: string }
 
-/** Step 1 of an upload: a short-lived signature so the browser may upload to THIS store's Cloudinary folder. */
-export async function signMediaUploadAction(type: 'image' | 'video'): Promise<SignResult> {
+/**
+ * Step 1 of an upload: a short-lived signature so the browser may upload to THIS store's folder, in the store's own
+ * Cloudinary account or else the platform's built-in storage. `bytes` = the file's size, for the storage check.
+ */
+export async function signMediaUploadAction(type: 'image' | 'video', bytes = 0): Promise<SignResult> {
   const g = await adminOrError('products.edit'); if ('error' in g) return g
   if (type !== 'image' && type !== 'video') return { error: 'Invalid file type.' }
   if (!rateLimit(`media-sign:${g.admin.id}`, 60, 60_000).ok) return { error: 'Too many uploads at once. Please wait a minute.' }
   try {
-    const s = await getServiceSecrets(g.admin.storeId, 'cloudinary')
-    if (!s?.enabled) return { error: 'Connect Cloudinary in Settings first (or paste a link instead).' }
-    return { upload: createUploadSignature({ cloudName: s.credentials.cloudName, apiKey: s.credentials.apiKey, apiSecret: s.credentials.apiSecret }, g.admin.storeId, type) }
+    return await signStoreUpload(g.admin.storeId, type, Number.isFinite(bytes) ? bytes : 0)
   } catch (e) {
     console.error('[media sign]', e)
     return { error: 'Could not prepare the upload. Please try again.' }
   }
 }
 
-/** Step 2: the browser reports what Cloudinary stored; it is verified before it is saved. */
+/** Step 2: the browser reports what Cloudinary stored; it is verified (and the storage allowance checked) before it is saved. */
 export async function attachUploadedMediaAction(productId: string, report: Partial<UploadReport>): Promise<ActionState> {
   const g = await adminOrError('products.edit'); if ('error' in g) return g
-  const s = await getServiceSecrets(g.admin.storeId, 'cloudinary')
-  if (!s) return { error: 'Cloudinary is not connected.' }
-  const v = verifyUpload(report, { cloudName: s.credentials.cloudName, apiSecret: s.credentials.apiSecret }, g.admin.storeId)
+  let v: Awaited<ReturnType<typeof verifyStoreUpload>>
+  try { v = await verifyStoreUpload(g.admin.storeId, report ?? {}) } catch (e) { console.error('[media verify]', e); return { error: 'Could not check the upload. Please try again.' } }
   if (!v.ok) return { error: v.error }
-  if (v.kind === 'VIDEO') {
+  const file = v
+  if (file.kind === 'VIDEO') {
     // The plan decides how large a video may be. The browser checks first; this is the check that counts.
     const max = await videoLimitBytes(g.admin.storeId)
-    if (v.bytes > max) {
-      await destroyCloudFiles(g.admin.storeId, [{ provider: 'cloudinary', publicId: v.publicId, kind: 'VIDEO' }])
+    if (file.bytes > max) {
+      await destroyCloudFiles(g.admin.storeId, [{ provider: file.provider, publicId: file.publicId, kind: 'VIDEO' }])
       return { error: `Videos can be at most ${Math.round(max / 1024 / 1024)} MB on your plan. The file was removed; please upload a smaller one.` }
     }
   }
   return guarded('media.add', productId, async (admin) => {
-    await attachMedia(admin, productId, { kind: v.kind, url: v.url, mimeType: v.mimeType, provider: 'cloudinary', publicId: v.publicId, bytes: v.bytes, width: v.width, height: v.height })
+    await attachMedia(admin, productId, { kind: file.kind, url: file.url, mimeType: file.mimeType, provider: file.provider, publicId: file.publicId, bytes: file.bytes, width: file.width, height: file.height })
     return 'Uploaded.'
   })
 }

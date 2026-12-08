@@ -18,7 +18,7 @@ export interface ServiceDef {
 export const SERVICES: ServiceDef[] = [
   {
     key: 'cloudinary', name: 'Cloudinary (photos and videos)', type: 'FEATURE',
-    description: 'Stores your product photos and videos and serves them fast. Free plan available at cloudinary.com.',
+    description: 'Optional: your own account for photos and videos (unlimited space, your own files). Without it, uploads use the storage included with your plan. Free plan available at cloudinary.com.',
     credentials: [
       { name: 'cloudName', label: 'Cloud name', required: true, pattern: /^[a-z0-9_-]{2,60}$/i, patternHint: 'Letters, digits, - and _ only' },
       { name: 'apiKey', label: 'API key', required: true, pattern: /^\d{6,30}$/, patternHint: 'Digits only' },

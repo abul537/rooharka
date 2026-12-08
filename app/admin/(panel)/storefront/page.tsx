@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import ImageUrlField from '@/components/admin/ImageUrlField'
 import { Eye } from 'lucide-react'
 import { requireAdmin } from '@/lib/auth/guard'
 import { db } from '@/lib/db'
@@ -48,8 +49,8 @@ export default async function StorefrontPage({ searchParams }: { searchParams: P
         <Card title="Header and footer" hint="Shown on every page of your shop, whichever theme is live. Your shop name, phone numbers and email come from Settings.">
           <ActionForm action={saveLookAction} className="grid sm:grid-cols-2 gap-4">
             <Field label="Tagline (under your name)"><input name="tagline" defaultValue={c.tagline} maxLength={80} className={inputCls} /></Field>
-            <Field label="Logo image address" hint="https://… (your name is shown if empty)"><input name="logoUrl" defaultValue={logoUrl} maxLength={400} className={inputCls} /></Field>
-            <Field label="Browser tab icon address (optional)" hint="https://… a small square image"><input name="faviconUrl" defaultValue={seo.faviconUrl} maxLength={400} className={inputCls} /></Field>
+            <Field label="Logo" hint="Upload from your device, choose from your library, or paste an address. Your name is shown if empty."><ImageUrlField name="logoUrl" defaultValue={logoUrl ?? ''} label="Logo" /></Field>
+            <Field label="Browser tab icon (optional)" hint="A small square picture, shown on the browser tab."><ImageUrlField name="faviconUrl" defaultValue={seo.faviconUrl ?? ''} label="Browser tab icon" /></Field>
             <Field label="Search-engine title (optional)" hint="Up to 70 characters"><input name="seoTitle" defaultValue={seo.seoTitle} maxLength={70} className={inputCls} /></Field>
             <div className="sm:col-span-2"><Field label="Search-engine description (optional)" hint="Up to 160 characters. Shown under your name in Google."><input name="seoDescription" defaultValue={seo.seoDescription} maxLength={160} className={inputCls} /></Field></div>
             <Field label="Announcement bar text" hint="Empty = no bar. For sales or delivery notices."><input name="announcementText" defaultValue={c.announcement.text} maxLength={140} className={inputCls} /></Field>
