@@ -151,7 +151,7 @@ test('settings: safe defaults (closed) and defensive reading', () => {
   assert.equal(s.signupsOpen, false) // only a real true counts
   assert.equal(s.trialDays, 14)
   assert.equal(s.dailyCap, 20)
-  assert.equal(s.brandName, 'Rooharka')
+  assert.equal(s.brandName, 'Pakistan Mai Dukaan')
   assert.equal(readSettings({ signupsOpen: true, trialDays: 7 }).trialDays, 7)
 })
 

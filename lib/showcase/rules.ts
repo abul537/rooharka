@@ -26,7 +26,7 @@ export function parseClient(g: Getter): Parsed<ClientInput> {
   return { ok: true, value: { name, logoUrl, website, quote: quote || null, person: quote ? person : null, sortOrder: sortRaw === '' ? 0 : Number(sortRaw), isVisible: g.get('isVisible') === 'on' } }
 }
 
-/** "1 store runs on Rooharka" / "42 stores run on Rooharka". Null when there is nothing honest to show. */
+/** "1 store runs on Pakistan Mai Dukaan" / "42 stores run on Pakistan Mai Dukaan". Null when there is nothing honest to show. */
 export function storeCountLine(count: number, brand: string): string | null {
   if (!Number.isInteger(count) || count < 1) return null
   return count === 1 ? `1 store runs on ${brand}` : `${count.toLocaleString('en-PK')} stores run on ${brand}`

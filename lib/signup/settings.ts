@@ -23,7 +23,7 @@ export interface PlatformSettings {
 }
 
 export const DEFAULT_SETTINGS: PlatformSettings = {
-  signupsOpen: false, requireApproval: false, requireShopApproval: false, trialDays: 14, dailyCap: 20, brandName: 'Rooharka',
+  signupsOpen: false, requireApproval: false, requireShopApproval: false, trialDays: 14, dailyCap: 20, brandName: 'Pakistan Mai Dukaan',
   supportEmail: '', supportWhatsapp: '', paymentInstructions: '', signupImage: '',
 }
 

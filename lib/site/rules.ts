@@ -9,7 +9,8 @@ export type IconKey = (typeof ICONS)[number]
 
 export interface SiteFeature { icon: IconKey; title: string; text: string }
 export interface SiteFaq { q: string; a: string }
-export interface SiteSections { features: boolean; compare: boolean; steps: boolean; pricing: boolean; faq: boolean; clients: boolean }
+/** `highlights` = the sales-pitch sections (order check beside the headline, problems, three spotlights, promises). */
+export interface SiteSections { highlights: boolean; features: boolean; compare: boolean; steps: boolean; pricing: boolean; faq: boolean; clients: boolean }
 export interface SiteContent {
   heroBadge: string; heroTitle: string; heroText: string; ctaNote: string
   worksWith: string[]
@@ -18,7 +19,7 @@ export interface SiteContent {
   faq: SiteFaq[]
   sections: SiteSections
   clientsTitle: string
-  /** Show the real number of stores on the platform ("42 stores run on Rooharka"). Never invented: it is counted. */
+  /** Show the real number of stores on the platform ("42 stores run on Pakistan Mai Dukaan"). Never invented: it is counted. */
   showStoreCount: boolean
 }
 
@@ -26,33 +27,38 @@ export const MAX_FEATURES = 12
 export const MAX_FAQ = 12
 
 export const DEFAULT_SITE: SiteContent = {
-  heroBadge: 'Built for sellers in Pakistan',
-  heroTitle: 'Your online store, ready for Pakistan from day one',
-  heroText: 'Address dropdowns your customers can actually use, protection against fake orders, and courier booking and tracking, all in one dashboard.',
+  heroBadge: 'Made for online sellers in Pakistan',
+  heroTitle: 'The online store that stops fake COD orders before they ship',
+  heroText: 'Every cash-on-delivery order is checked in seconds against a trust network shared by every shop on the platform. Couriers, customer updates and your shop counter run from one dashboard, with zero commission on your sales.',
   ctaNote: 'No card needed. Set up in minutes.',
-  worksWith: ['Cash on delivery', 'JazzCash', 'EasyPaisa', 'PostEx', 'Leopards', 'TCS', 'Rupees (PKR)'],
-  featuresTitle: 'Everything a Pakistani store needs',
-  featuresIntro: 'The things other platforms leave you to fix yourself are already here.',
+  worksWith: ['Cash on delivery', 'JazzCash', 'Easypaisa', 'PostEx', 'Leopards', 'TCS', 'SMS and WhatsApp', 'English and Urdu'],
+  featuresTitle: 'Everything else you need to grow',
+  featuresIntro: 'The tools that turn visitors into buyers and keep a growing shop organised.',
   features: [
-    { icon: 'map', title: 'Pakistan address dropdowns', text: 'Customers pick province, city and locality from a full Pakistan address list instead of typing. Cleaner addresses, fewer failed deliveries.' },
-    { icon: 'shield', title: 'Fake-order protection', text: 'Switch on a phone-code check before checkout. Only customers who can receive the code place an order, sent through your own SMS or WhatsApp account.' },
-    { icon: 'truck', title: 'Courier booking and tracking', text: 'Use PostEx, Leopards, TCS or any local company. Book in one click where supported, track every parcel, and let orders update as the courier does.' },
-    { icon: 'wallet', title: 'Payment rules you control', text: 'Cash on delivery, delivery-fee advance or full advance, with JazzCash and EasyPaisa each switched on or off. You set the policy.' },
-    { icon: 'package', title: 'Order tracking page', text: 'Buyers paste their tracking code and see their order and delivery status. It builds trust and cuts "where is my order" calls.' },
-    { icon: 'users', title: 'Customer profiles', text: 'See each customer’s details, order history and what they bought, in one place.' },
-    { icon: 'globe', title: 'Your own web address', text: 'Start on a free address right away and connect your own domain when you are ready.' },
-    { icon: 'lock', title: 'Security built in', text: 'Two-factor sign-in, encrypted API keys, a full audit trail of every change, and each store’s data kept strictly apart.' },
-    { icon: 'banknote', title: 'No markup on your providers', text: 'You pay couriers, SMS and wallets directly. The platform never sits between you and those costs.' },
+    { icon: 'star', title: 'Verified buyer reviews', text: 'You approve every review before it shows. A review is marked “verified buyer” only when the order was really delivered, so nobody can fake it.' },
+    { icon: 'zap', title: 'Product pages that sell', text: 'Trust badges, “Only 3 left” warnings, a sticky Buy button on phones, questions and answers, and your own button and guarantee text.' },
+    { icon: 'heart', title: 'Win back unfinished checkouts', text: 'See shoppers who typed their name and number but did not order, and message them on WhatsApp in one tap.' },
+    { icon: 'banknote', title: 'Discount codes for every campaign', text: 'Percentage or fixed amount, minimum order, start and end dates, total uses and once per phone number. Ready for Eid sales and influencers.' },
+    { icon: 'chart', title: 'Ad tracking that learns who buys', text: 'Views, add to cart, checkout and purchases go to your Meta, TikTok and Google Analytics accounts, so your ads find more buyers.' },
+    { icon: 'clock', title: 'Live visitors and real shop speed', text: 'See who is on your shop right now, sales by day, best sellers and low stock, plus your shop’s speed measured on real visitors’ phones.' },
+    { icon: 'users', title: 'Staff logins with roles', text: 'Give each person only the pages their job needs, with private notes on orders for your team.' },
+    { icon: 'package', title: 'Returns and refunds, done properly', text: 'Customers ask from the tracking page, you approve or decline with a reason, items go back into stock and the refund is recorded.' },
+    { icon: 'check', title: 'Bulk import and AI descriptions', text: 'Add products or update prices and stock from Excel or Google Sheets in one go, and write product descriptions in seconds.' },
+    { icon: 'map', title: 'Pakistan address dropdowns', text: 'Customers pick province, city and locality from a full Pakistan list instead of typing. Cleaner addresses, fewer failed deliveries.' },
+    { icon: 'globe', title: 'Your own .pk or .com address', text: 'Start on a free address, connect your own domain with step-by-step help, and run your shop in English or Urdu.' },
+    { icon: 'lock', title: 'Security built in', text: 'Two-step sign-in, lockout after wrong passwords, encrypted keys, and each shop’s data kept strictly apart.' },
   ],
   faq: [
-    { q: 'How much does it cost?', a: 'Plans are listed on the pricing page. You start with a free trial, and no card is needed to begin.' },
-    { q: 'Who pays for SMS codes and couriers?', a: 'You do, directly to those companies. We never add a markup, and the platform is not in the middle of that money.' },
-    { q: 'Do I need my own domain?', a: 'No. Your store starts on a free address. You can connect your own domain later.' },
-    { q: 'Can I sell with cash on delivery?', a: 'Yes. You choose between cash on delivery, a delivery-fee advance, or full advance payment, and you can require a phone-code check on top.' },
-    { q: 'Which couriers can I use?', a: 'PostEx and Leopards can be booked and tracked from your dashboard. TCS and any other local company work by entering the tracking number.' },
-    { q: 'Is my data safe?', a: 'Each store’s data is kept strictly separate. Sign-in supports two-factor protection, your provider keys are stored encrypted, and every change is logged.' },
+    { q: 'How does the fake-order check work?', a: 'Every cash-on-delivery order is checked in seconds: the phone number, the buyer’s history, how many orders the number placed today, an unusually large first order, and parcels delivered or refused at every shop on the platform. You get one answer per order: clear, hold for review or block. You can always overrule it.' },
+    { q: 'Can other shops see my customers?', a: 'No. The trust network shares counts only, such as “2 parcels to this number came back”. No shop ever sees another shop’s customers, products or sales.' },
+    { q: 'Do you take a commission or hold my money?', a: 'No. Customers pay you directly by cash on delivery, JazzCash or Easypaisa. You pay a monthly plan, with no cut of your sales.' },
+    { q: 'Which couriers can I use?', a: 'PostEx and Leopards can be booked and tracked from your dashboard, and PostEx can book every new order automatically. TCS and any other local company work by entering the tracking number.' },
+    { q: 'Can I sell in my physical shop too?', a: 'Yes. Counter sales use the same products and stock as your website, with barcode scanning, split payments and printed receipts.' },
+    { q: 'Who pays for SMS, WhatsApp and couriers?', a: 'You do, directly to those companies, on your own accounts. We never add a markup and the platform is not in the middle of that money.' },
+    { q: 'Do I need my own domain?', a: 'No. Your store starts on a free address. You can connect your own .pk or .com domain later with step-by-step help.' },
+    { q: 'How much does it cost?', a: 'Plans are listed under Pricing, including which features each plan has. You start with a free trial, and no card is needed to begin.' },
   ],
-  sections: { features: true, compare: true, steps: true, pricing: true, faq: true, clients: true },
+  sections: { highlights: true, features: true, compare: true, steps: true, pricing: true, faq: true, clients: true },
   clientsTitle: 'Trusted by growing brands',
   showStoreCount: false,
 }
@@ -90,7 +96,7 @@ export function readSite(raw: unknown): SiteContent {
     featuresIntro: s(v.featuresIntro, 200, DEFAULT_SITE.featuresIntro),
     features: features.length ? features : DEFAULT_SITE.features,
     faq: faq.length ? faq : DEFAULT_SITE.faq,
-    sections: { features: flag('features'), compare: flag('compare'), steps: flag('steps'), pricing: flag('pricing'), faq: flag('faq'), clients: flag('clients') },
+    sections: { highlights: flag('highlights'), features: flag('features'), compare: flag('compare'), steps: flag('steps'), pricing: flag('pricing'), faq: flag('faq'), clients: flag('clients') },
     clientsTitle: s(v.clientsTitle, 80, DEFAULT_SITE.clientsTitle),
     showStoreCount: v.showStoreCount === true,
   }
@@ -157,7 +163,7 @@ export function parseSiteForm(g: Getter): Parsed<SiteContent> {
     ok: true,
     value: {
       ...(fields as Record<keyof typeof fields, string>), worksWith: works, features: features.value, faq: faq.value,
-      sections: { features: on('sec_features'), compare: on('sec_compare'), steps: on('sec_steps'), pricing: on('sec_pricing'), faq: on('sec_faq'), clients: on('sec_clients') },
+      sections: { highlights: on('sec_highlights'), features: on('sec_features'), compare: on('sec_compare'), steps: on('sec_steps'), pricing: on('sec_pricing'), faq: on('sec_faq'), clients: on('sec_clients') },
       showStoreCount: on('showStoreCount'),
     },
   }

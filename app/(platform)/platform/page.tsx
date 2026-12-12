@@ -7,15 +7,20 @@ import { getSiteContent } from '@/lib/site/store'
 import { getLiveStoreCount, getShowcaseClients } from '@/lib/showcase/store'
 import { storeCountLine } from '@/lib/showcase/rules'
 import type { IconKey } from '@/lib/site/rules'
+import { OrderCheckCard, ProblemsBand, PromiseBand, Spotlights } from '@/components/platform/Pitch'
 
 export const dynamic = 'force-dynamic'
 
 const COMPARE: { row: string; us: string; others: string; diy: string }[] = [
-  { row: 'Pakistan province, city and locality dropdowns', us: 'Built in', others: 'Usually a plain text box or a paid add-on', diy: 'You collect and maintain the data' },
-  { row: 'Fake-order check before checkout (phone code)', us: 'One switch in Settings', others: 'Usually a paid add-on', diy: 'Custom development' },
-  { row: 'PostEx, Leopards, TCS and local couriers', us: 'Choose yours; tracking included', others: 'Mostly through paid add-ons', diy: 'One integration at a time' },
-  { row: 'Cash on delivery and advance-payment rules', us: 'Built in, per store', others: 'Often needs workarounds', diy: 'Custom development' },
-  { row: 'Prices in rupees, JazzCash and EasyPaisa', us: 'Built in', others: 'Varies by plan and add-on', diy: 'Custom development' },
+  { row: 'Fake-order check on every cash-on-delivery order', us: 'Built in: clear, review or block', others: 'Usually a paid add-on, if available', diy: 'Custom development' },
+  { row: 'Buyer history shared across many shops', us: 'Trust network of every shop on the platform', others: 'Only your own store’s orders', diy: 'Not possible on your own' },
+  { row: 'Phone verification before checkout', us: 'One switch in Settings', others: 'Usually a paid add-on', diy: 'Custom development' },
+  { row: 'PostEx and Leopards booking, plus any local courier', us: 'From your dashboard, with tracking', others: 'Mostly through paid add-ons', diy: 'One integration at a time' },
+  { row: 'Order updates to customers by SMS or WhatsApp', us: 'Automatic at every step', others: 'Often an extra app', diy: 'Custom development' },
+  { row: 'Website and shop counter on one stock', us: 'Counter sales built in', others: 'Often a separate POS subscription', diy: 'Two systems to keep in sync' },
+  { row: 'Cash on delivery, advances, JazzCash and Easypaisa', us: 'Built in, your rules', others: 'Varies by plan and add-on', diy: 'Custom development' },
+  { row: 'Commission on your sales', us: 'None', others: 'Transaction fees on some plans', diy: 'Payment gateway fees' },
+  { row: 'Pakistan address dropdowns and an Urdu shop', us: 'Built in', others: 'Usually manual or paid add-ons', diy: 'You build and maintain it' },
 ]
 
 const ICON_MAP: Record<IconKey, LucideIcon> = { map: MapPin, shield: ShieldCheck, truck: Truck, wallet: Wallet, package: PackageSearch, users: Users, lock: Lock, globe: Globe, banknote: Banknote, star: Star, zap: Zap, heart: Heart, chart: BarChart3, phone: Phone, clock: Clock, check: Check }
@@ -24,18 +29,23 @@ export default async function Home() {
   const [s, plans, site, clients] = await Promise.all([getPlatformSettings(), getPublicPlans(), getSiteContent(), getShowcaseClients()])
   const count = site.showStoreCount && site.sections.clients ? storeCountLine(await getLiveStoreCount(), s.brandName) : null
   const testimonials = clients.filter((c) => c.quote && c.person)
+  const pitch = site.sections.highlights // the pitch sections: order check, problems, three spotlights, promises
+  const cta = s.trialDays > 0 ? `Start your ${s.trialDays}-day free trial` : 'Create your store'
   return (
     <>
-      <section className="bg-gradient-to-b from-emerald-50 to-white">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-28 text-center">
-          <p className="inline-block rounded-full bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-semibold px-4 py-1.5">{site.heroBadge}</p>
-          <h1 className="mt-6 text-4xl sm:text-6xl font-bold tracking-tight text-balance">{site.heroTitle}</h1>
-          <p className="mt-6 mx-auto max-w-2xl text-lg text-stone-600 text-balance">{site.heroText}</p>
-          <div className="mt-10 flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 text-white px-7 py-3.5 font-semibold hover:bg-emerald-800">{s.trialDays > 0 ? `Start your ${s.trialDays}-day free trial` : 'Create your store'}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
-            <Link href="/pricing" className="inline-flex items-center justify-center rounded-lg border border-stone-300 px-7 py-3.5 font-semibold hover:bg-stone-50">See pricing</Link>
+      <section className="bg-gradient-to-b from-emerald-50 via-emerald-50/40 to-white">
+        <div className={`mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-24 ${pitch ? 'grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center' : ''}`}>
+          <div className={pitch ? 'text-center lg:text-left' : 'text-center'}>
+            <p className="inline-block rounded-full bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-semibold px-4 py-1.5">{site.heroBadge}</p>
+            <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance">{site.heroTitle}</h1>
+            <p className={`mt-6 text-lg text-stone-600 text-balance ${pitch ? 'mx-auto lg:mx-0 max-w-xl' : 'mx-auto max-w-2xl'}`}>{site.heroText}</p>
+            <div className={`mt-10 flex flex-col sm:flex-row gap-3 justify-center ${pitch ? 'lg:justify-start' : ''}`}>
+              <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 text-white px-7 py-3.5 font-semibold shadow-sm hover:bg-emerald-800">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              <Link href={pitch ? '#how-it-works' : '/pricing'} className="inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-7 py-3.5 font-semibold hover:bg-stone-50">{pitch ? 'See how it works' : 'See pricing'}</Link>
+            </div>
+            <p className="mt-4 text-sm text-stone-500">{site.ctaNote}</p>
           </div>
-          <p className="mt-4 text-sm text-stone-500">{site.ctaNote}</p>
+          {pitch && <OrderCheckCard />}
         </div>
       </section>
 
@@ -66,6 +76,8 @@ export default async function Home() {
           )}
         </section>
       )}
+
+      {pitch && <><ProblemsBand /><Spotlights /></>}
 
       {site.sections.features && <section id="features" className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 scroll-mt-20">
         <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl sm:text-4xl font-bold tracking-tight">{site.featuresTitle}</h2>{site.featuresIntro && <p className="mt-4 text-stone-600">{site.featuresIntro}</p>}</div>
@@ -109,6 +121,8 @@ export default async function Home() {
         </ol>
       </section>}
 
+      {pitch && <PromiseBand cta={cta} />}
+
       {site.sections.pricing && <section id="pricing" className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 scroll-mt-20">
         <div className="text-center max-w-2xl mx-auto mb-14"><h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Simple pricing</h2><p className="mt-4 text-stone-600">Choose a plan. Change it any time with us.</p></div>
         <PlanCards plans={plans} trialDays={s.trialDays} />
@@ -126,9 +140,10 @@ export default async function Home() {
 
       <section className="mx-auto max-w-4xl px-4 sm:px-6 pt-24">
         <div className="rounded-3xl bg-stone-900 text-white text-center px-6 py-14">
-          <h2 className="text-3xl font-bold tracking-tight">Ready to open your store?</h2>
-          <p className="mt-3 text-stone-300">Create your account in a few minutes.</p>
-          <Link href="/signup" className="mt-8 inline-flex items-center gap-2 rounded-lg bg-emerald-600 text-white px-7 py-3.5 font-semibold hover:bg-emerald-500">{s.trialDays > 0 ? `Start your ${s.trialDays}-day free trial` : 'Create your store'}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-balance">Your next order shouldn’t come back refused</h2>
+          <p className="mt-4 mx-auto max-w-xl text-stone-300">Open your store on {s.brandName} today: fake-order protection, couriers, customer updates and your shop counter in one place.</p>
+          <Link href="/signup" className="mt-8 inline-flex items-center gap-2 rounded-lg bg-emerald-600 text-white px-7 py-3.5 font-semibold hover:bg-emerald-500">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <p className="mt-4 text-sm text-stone-400">{site.ctaNote}</p>
         </div>
       </section>
     </>

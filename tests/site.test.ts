@@ -48,3 +48,20 @@ test('the site form', () => {
   assert.equal(bad({ features: 'bad line' }), false)
   assert.equal(bad({ faq: '' }), false)
 })
+
+test('the pitch sections (highlights): on by default, kept on for content saved before they existed, and switchable', () => {
+  assert.equal(DEFAULT_SITE.sections.highlights, true)
+  assert.equal(readSite({ sections: { faq: false } }).sections.highlights, true) // older saved content has no such key
+  assert.equal(readSite({ sections: { highlights: false } }).sections.highlights, false)
+  const base = { heroBadge: 'Badge', heroTitle: 'A headline', heroText: 'Some text here', ctaNote: '', featuresTitle: 'Features', featuresIntro: '', clientsTitle: 'Clients', worksWith: 'COD', features: 'star | T | x', faq: 'Q | A' }
+  const off = parseSiteForm(form(base)), on = parseSiteForm(form({ ...base, sec_highlights: 'on' }))
+  assert.equal(off.ok && off.value.sections.highlights, false)
+  assert.equal(on.ok && on.value.sections.highlights, true)
+})
+
+test('the built-in wording passes the same limits as the CSMI editor', () => {
+  const g = form({ heroBadge: DEFAULT_SITE.heroBadge, heroTitle: DEFAULT_SITE.heroTitle, heroText: DEFAULT_SITE.heroText, ctaNote: DEFAULT_SITE.ctaNote, featuresTitle: DEFAULT_SITE.featuresTitle, featuresIntro: DEFAULT_SITE.featuresIntro, clientsTitle: DEFAULT_SITE.clientsTitle, worksWith: DEFAULT_SITE.worksWith.join(', '), features: featuresToText(DEFAULT_SITE.features), faq: faqToText(DEFAULT_SITE.faq) })
+  const r = parseSiteForm(g)
+  assert.equal(r.ok, true, r.ok ? '' : r.error)
+  assert.ok(DEFAULT_SITE.features.length <= 12 && DEFAULT_SITE.faq.length <= 12)
+})

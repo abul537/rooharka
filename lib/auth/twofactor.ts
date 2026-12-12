@@ -8,7 +8,7 @@ import {
 /** A problem whose message is safe to show to the person signed in. */
 export class AuthError extends Error {}
 
-const ISSUER = 'Rooharka'
+const ISSUER = 'Pakistan Mai Dukaan'
 const recoveryHash = (code: string) => hmacHex('recovery', normalizeRecovery(code))
 
 export interface FactorUser { id: string; twoFactorSecretEnc: string | null; twoFactorRecovery: string[]; twoFactorLastStep: number | null }

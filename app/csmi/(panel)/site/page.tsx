@@ -38,6 +38,7 @@ export default async function SitePage() {
             <div>
               <p className="text-sm font-medium mb-2">Sections to show</p>
               <div className="grid sm:grid-cols-3 gap-2">
+                <Check name="sec_highlights" label="Highlights: order check, problems, three spotlights, promises" defaultChecked={c.sections.highlights} />
                 <Check name="sec_clients" label="Clients and testimonials" defaultChecked={c.sections.clients} />
                 <Check name="sec_features" label="Features" defaultChecked={c.sections.features} />
                 <Check name="sec_compare" label="Comparison table" defaultChecked={c.sections.compare} />
