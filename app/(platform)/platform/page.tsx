@@ -8,6 +8,7 @@ import { getLiveStoreCount, getShowcaseClients } from '@/lib/showcase/store'
 import { storeCountLine } from '@/lib/showcase/rules'
 import type { IconKey } from '@/lib/site/rules'
 import { OrderCheckCard, ProblemsBand, PromiseBand, Spotlights } from '@/components/platform/Pitch'
+import { TechProviderPill, WhatsAppPlatform } from '@/components/platform/WhatsAppPlatform'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,6 +20,7 @@ const COMPARE: { row: string; us: string; others: string; diy: string }[] = [
   { row: 'Order updates to customers by SMS or WhatsApp', us: 'Automatic at every step', others: 'Often an extra app', diy: 'Custom development' },
   { row: 'Website and shop counter on one stock', us: 'Counter sales built in', others: 'Often a separate POS subscription', diy: 'Two systems to keep in sync' },
   { row: 'Cash on delivery, advances, JazzCash and Easypaisa', us: 'Built in, your rules', others: 'Varies by plan and add-on', diy: 'Custom development' },
+  { row: 'Official WhatsApp Business API for your business', us: 'Set up for you, as a Tech Provider', others: 'Through a separate provider', diy: 'Apply to Meta yourself' },
   { row: 'Commission on your sales', us: 'None', others: 'Transaction fees on some plans', diy: 'Payment gateway fees' },
   { row: 'Pakistan address dropdowns and an Urdu shop', us: 'Built in', others: 'Usually manual or paid add-ons', diy: 'You build and maintain it' },
 ]
@@ -33,17 +35,18 @@ export default async function Home() {
   const cta = s.trialDays > 0 ? `Start your ${s.trialDays}-day free trial` : 'Create your store'
   return (
     <>
-      <section className="bg-gradient-to-b from-emerald-50 via-emerald-50/40 to-white">
+      <section className="bg-gradient-to-b from-bl-50 via-bl-50/40 to-white">
         <div className={`mx-auto max-w-6xl px-4 sm:px-6 pt-16 pb-20 sm:pt-24 sm:pb-24 ${pitch ? 'grid gap-14 lg:grid-cols-[1.1fr_1fr] lg:items-center' : ''}`}>
           <div className={pitch ? 'text-center lg:text-left' : 'text-center'}>
-            <p className="inline-block rounded-full bg-emerald-100 text-emerald-800 text-xs sm:text-sm font-semibold px-4 py-1.5">{site.heroBadge}</p>
+            <p className="inline-block rounded-full bg-bl-100 text-bl-800 text-xs sm:text-sm font-semibold px-4 py-1.5">{site.heroBadge}</p>
             <h1 className="mt-6 text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-balance">{site.heroTitle}</h1>
             <p className={`mt-6 text-lg text-stone-600 text-balance ${pitch ? 'mx-auto lg:mx-0 max-w-xl' : 'mx-auto max-w-2xl'}`}>{site.heroText}</p>
             <div className={`mt-10 flex flex-col sm:flex-row gap-3 justify-center ${pitch ? 'lg:justify-start' : ''}`}>
-              <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 text-white px-7 py-3.5 font-semibold shadow-sm hover:bg-emerald-800">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+              <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-bl-700 text-white px-7 py-3.5 font-semibold shadow-sm hover:bg-bl-800">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
               <Link href={pitch ? '#how-it-works' : '/pricing'} className="inline-flex items-center justify-center rounded-lg border border-stone-300 bg-white px-7 py-3.5 font-semibold hover:bg-stone-50">{pitch ? 'See how it works' : 'See pricing'}</Link>
             </div>
             <p className="mt-4 text-sm text-stone-500">{site.ctaNote}</p>
+            {pitch && <div className="mt-6"><TechProviderPill /></div>}
           </div>
           {pitch && <OrderCheckCard />}
         </div>
@@ -77,14 +80,14 @@ export default async function Home() {
         </section>
       )}
 
-      {pitch && <><ProblemsBand /><Spotlights /></>}
+      {pitch && <><ProblemsBand /><Spotlights /><WhatsAppPlatform cta={cta} /></>}
 
       {site.sections.features && <section id="features" className="mx-auto max-w-6xl px-4 sm:px-6 pt-24 scroll-mt-20">
         <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl sm:text-4xl font-bold tracking-tight">{site.featuresTitle}</h2>{site.featuresIntro && <p className="mt-4 text-stone-600">{site.featuresIntro}</p>}</div>
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {site.features.map(({ icon, title, text }) => { const Icon = ICON_MAP[icon]; return (
             <article key={title} className="rounded-2xl border border-stone-200 p-6 hover:shadow-md transition-shadow">
-              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800"><Icon className="h-5 w-5" aria-hidden /></span>
+              <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-bl-100 text-bl-800"><Icon className="h-5 w-5" aria-hidden /></span>
               <h3 className="mt-4 font-semibold text-lg">{title}</h3>
               <p className="mt-2 text-sm text-stone-600 leading-relaxed">{text}</p>
             </article>
@@ -96,12 +99,12 @@ export default async function Home() {
         <div className="text-center max-w-2xl mx-auto"><h2 className="text-3xl sm:text-4xl font-bold tracking-tight">Why sellers in Pakistan choose {s.brandName}</h2></div>
         <div className="mt-12 overflow-x-auto rounded-2xl border border-stone-200">
           <table className="w-full text-sm min-w-[640px]">
-            <thead><tr className="bg-stone-50 text-left"><th className="p-4 font-semibold">What you need</th><th className="p-4 font-semibold text-emerald-800">{s.brandName}</th><th className="p-4 font-semibold text-stone-600">Typical global store builder</th><th className="p-4 font-semibold text-stone-600">Build it yourself</th></tr></thead>
+            <thead><tr className="bg-stone-50 text-left"><th className="p-4 font-semibold">What you need</th><th className="p-4 font-semibold text-bl-800">{s.brandName}</th><th className="p-4 font-semibold text-stone-600">Typical global store builder</th><th className="p-4 font-semibold text-stone-600">Build it yourself</th></tr></thead>
             <tbody className="divide-y divide-stone-100">
               {COMPARE.map((r) => (
                 <tr key={r.row}>
                   <th scope="row" className="p-4 text-left font-medium">{r.row}</th>
-                  <td className="p-4 bg-emerald-50/60"><span className="flex gap-2 font-medium text-emerald-900"><Check className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />{r.us}</span></td>
+                  <td className="p-4 bg-bl-50/60"><span className="flex gap-2 font-medium text-bl-900"><Check className="h-4 w-4 mt-0.5 shrink-0" aria-hidden />{r.us}</span></td>
                   <td className="p-4 text-stone-600"><span className="flex gap-2"><Minus className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" aria-hidden />{r.others}</span></td>
                   <td className="p-4 text-stone-600"><span className="flex gap-2"><Minus className="h-4 w-4 mt-0.5 shrink-0 text-stone-400" aria-hidden />{r.diy}</span></td>
                 </tr>
@@ -142,7 +145,7 @@ export default async function Home() {
         <div className="rounded-3xl bg-stone-900 text-white text-center px-6 py-14">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-balance">Your next order shouldn’t come back refused</h2>
           <p className="mt-4 mx-auto max-w-xl text-stone-300">Open your store on {s.brandName} today: fake-order protection, couriers, customer updates and your shop counter in one place.</p>
-          <Link href="/signup" className="mt-8 inline-flex items-center gap-2 rounded-lg bg-emerald-600 text-white px-7 py-3.5 font-semibold hover:bg-emerald-500">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <Link href="/signup" className="mt-8 inline-flex items-center gap-2 rounded-lg bg-bl-600 text-white px-7 py-3.5 font-semibold hover:bg-bl-500">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
           <p className="mt-4 text-sm text-stone-400">{site.ctaNote}</p>
         </div>
       </section>

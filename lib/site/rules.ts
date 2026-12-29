@@ -19,7 +19,7 @@ export interface SiteContent {
   faq: SiteFaq[]
   sections: SiteSections
   clientsTitle: string
-  /** Show the real number of stores on the platform ("42 stores run on Pakistan Mai Dukaan"). Never invented: it is counted. */
+  /** Show the real number of stores on the platform ("42 stores run on Baych Lala"). Never invented: it is counted. */
   showStoreCount: boolean
 }
 
@@ -54,6 +54,7 @@ export const DEFAULT_SITE: SiteContent = {
     { q: 'Do you take a commission or hold my money?', a: 'No. Customers pay you directly by cash on delivery, JazzCash or Easypaisa. You pay a monthly plan, with no cut of your sales.' },
     { q: 'Which couriers can I use?', a: 'PostEx and Leopards can be booked and tracked from your dashboard, and PostEx can book every new order automatically. TCS and any other local company work by entering the tracking number.' },
     { q: 'Can I sell in my physical shop too?', a: 'Yes. Counter sales use the same products and stock as your website, with barcode scanning, split payments and printed receipts.' },
+    { q: 'Can you set up the WhatsApp Business API for my business?', a: 'Yes. Baych Lala is a Tech Provider on Meta’s WhatsApp Business Platform. We connect your WhatsApp Business Account through Meta’s official sign-up, and your shop then sends order updates and phone codes on WhatsApp automatically. The account stays yours, and Meta bills its messaging charges to you directly.' },
     { q: 'Who pays for SMS, WhatsApp and couriers?', a: 'You do, directly to those companies, on your own accounts. We never add a markup and the platform is not in the middle of that money.' },
     { q: 'Do I need my own domain?', a: 'No. Your store starts on a free address. You can connect your own .pk or .com domain later with step-by-step help.' },
     { q: 'How much does it cost?', a: 'Plans are listed under Pricing, including which features each plan has. You start with a free trial, and no card is needed to begin.' },

@@ -1,4 +1,4 @@
-# Running Rooharka: database changes, backups, checks
+# Running Baych Lala: database changes, backups, checks
 
 Written for the platform owner. Do these once before the first real store goes live.
 

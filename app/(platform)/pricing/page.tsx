@@ -24,7 +24,7 @@ export default async function PricingPage() {
           <h2 id="compare" className="mb-2 text-center text-3xl font-bold tracking-tight">Compare plans</h2>
           <p className="mx-auto mb-8 max-w-2xl text-center text-stone-600">{s.trialDays > 0 ? `Your ${s.trialDays}-day free trial includes every Pro feature, whichever plan you choose.` : 'Every plan, side by side.'}</p>
           <CompareTable plans={plans} />
-          {saving && <p className="mx-auto mt-6 max-w-3xl rounded-xl bg-emerald-50 p-5 text-sm text-emerald-950"><strong>Why Pro pays for itself.</strong> {saving}</p>}
+          {saving && <p className="mx-auto mt-6 max-w-3xl rounded-xl bg-bl-50 p-5 text-sm text-bl-950"><strong>Why Pro pays for itself.</strong> {saving}</p>}
         </section>
       )}
       <IncludedInAll />

@@ -19,7 +19,7 @@ const VERDICT = {
 
 const EXAMPLE_ORDERS: { n: string; city: string; total: string; v: keyof typeof VERDICT; why: string }[] = [
   { n: '1048', city: 'Lahore', total: 'Rs. 3,200', v: 'clear', why: 'Phone verified · 4 parcels delivered across the network' },
-  { n: '1049', city: 'Karachi', total: 'Rs. 12,500', v: 'review', why: 'First order, 4× your usual · 1 parcel refused at another shop' },
+  { n: '1049', city: 'Karachi', total: 'Rs. 12,500', v: 'review', why: 'First-time buyer, 4× your usual first order · this address sent a parcel back before' },
   { n: '1050', city: 'Multan', total: 'Rs. 2,900', v: 'block', why: '5 cash-on-delivery orders from this number today' },
 ]
 
@@ -27,9 +27,9 @@ const EXAMPLE_ORDERS: { n: string; city: string; total: string; v: keyof typeof 
 export function OrderCheckCard({ caption = true }: { caption?: boolean }) {
   return (
     <figure className="w-full">
-      <div className="rounded-2xl border border-stone-200 bg-white shadow-xl shadow-emerald-900/5 text-left overflow-hidden">
+      <div className="rounded-2xl border border-stone-200 bg-white shadow-xl shadow-bl-900/5 text-left overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-stone-100 px-5 py-3.5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-stone-800"><ShieldCheck className="h-4 w-4 text-emerald-700" aria-hidden />Fake-order check</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-stone-800"><ShieldCheck className="h-4 w-4 text-bl-700" aria-hidden />Fake-order check</p>
           <span className="text-xs text-stone-500">New cash-on-delivery orders</span>
         </div>
         <ul className="divide-y divide-stone-100">
@@ -59,7 +59,7 @@ export function ProblemsBand() {
   return (
     <section aria-labelledby="problems" className="mx-auto max-w-6xl px-4 sm:px-6 pt-24">
       <div className="text-center max-w-2xl mx-auto">
-        <p className="text-sm font-semibold uppercase tracking-wider text-emerald-700">The real cost of selling online</p>
+        <p className="text-sm font-semibold uppercase tracking-wider text-bl-700">The real cost of selling online</p>
         <h2 id="problems" className="mt-3 text-3xl sm:text-4xl font-bold tracking-tight text-balance">Three things quietly eating your profit</h2>
       </div>
       <div className="mt-12 grid gap-6 md:grid-cols-3">
@@ -68,7 +68,7 @@ export function ProblemsBand() {
             <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-rose-50 text-rose-700"><Icon className="h-5 w-5" aria-hidden /></span>
             <h3 className="mt-4 font-semibold text-lg">{pain}</h3>
             <p className="mt-2 text-sm text-stone-600 leading-relaxed flex-1">{cost}</p>
-            <p className="mt-5 pt-4 border-t border-stone-100 flex gap-2 text-sm font-medium text-emerald-900"><Check className="h-4 w-4 mt-0.5 shrink-0 text-emerald-700" aria-hidden />{fix}</p>
+            <p className="mt-5 pt-4 border-t border-stone-100 flex gap-2 text-sm font-medium text-bl-900"><Check className="h-4 w-4 mt-0.5 shrink-0 text-bl-700" aria-hidden />{fix}</p>
           </article>
         ))}
       </div>
@@ -79,7 +79,7 @@ export function ProblemsBand() {
 function Point({ icon: Icon, title, children }: { icon: typeof Check; title: string; children: React.ReactNode }) {
   return (
     <li className="flex gap-4">
-      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800"><Icon className="h-5 w-5" aria-hidden /></span>
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-bl-100 text-bl-800"><Icon className="h-5 w-5" aria-hidden /></span>
       <div><h3 className="font-semibold">{title}</h3><p className="mt-1 text-sm text-stone-600 leading-relaxed">{children}</p></div>
     </li>
   )
@@ -87,10 +87,10 @@ function Point({ icon: Icon, title, children }: { icon: typeof Check; title: str
 
 function Spotlight({ id, eyebrow, title, intro, points, visual, flip = false, tint = false }: { id: string; eyebrow: string; title: string; intro: string; points: React.ReactNode; visual: React.ReactNode; flip?: boolean; tint?: boolean }) {
   return (
-    <section aria-labelledby={id} className={tint ? 'bg-emerald-50/60 border-y border-emerald-100 mt-24' : 'mt-24'}>
+    <section aria-labelledby={id} className={tint ? 'bg-bl-50/60 border-y border-bl-100 mt-24' : 'mt-24'}>
       <div className={`mx-auto max-w-6xl px-4 sm:px-6 ${tint ? 'py-20' : ''} grid gap-12 lg:grid-cols-2 lg:items-center`}>
         <div className={flip ? 'lg:order-2' : ''}>
-          <p className="text-sm font-semibold uppercase tracking-wider text-emerald-700">{eyebrow}</p>
+          <p className="text-sm font-semibold uppercase tracking-wider text-bl-700">{eyebrow}</p>
           <h2 id={id} className="mt-3 text-3xl sm:text-4xl font-bold tracking-tight text-balance">{title}</h2>
           <p className="mt-4 text-stone-600 leading-relaxed">{intro}</p>
           <ul className="mt-8 space-y-6">{points}</ul>
@@ -103,10 +103,11 @@ function Spotlight({ id, eyebrow, title, intro, points, visual, flip = false, ti
 
 /** One held order, opened: the reasons, the network's counts and the owner's choices (the dashboard's own buttons). */
 function HeldOrderVisual() {
-  const reasons: [string, boolean][] = [['Real Pakistani mobile number, verified by code', true], ['First order, 4× the size of your usual first order', false], ['This number refused or did not collect 1 parcel at another shop', false]]
+  // The same wording the real check writes (lib/fraud/rules.ts). Two warnings and no block reason = Hold for review.
+  const reasons: [string, boolean][] = [['Real Pakistani mobile number, verified by code', true], ['A first-time buyer ordering Rs. 12,500: more than 3 times your usual first order (Rs. 3,100)', false], ['This same address sent back 1 parcel ordered under a different phone number', false]]
   return (
     <figure>
-      <div className="rounded-2xl border border-stone-200 bg-white shadow-xl shadow-emerald-900/5 overflow-hidden text-left">
+      <div className="rounded-2xl border border-stone-200 bg-white shadow-xl shadow-bl-900/5 overflow-hidden text-left">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 px-5 py-4">
           <div><p className="text-sm font-semibold">Order #1049 · Rs. 12,500</p><p className="text-xs text-stone-500">Karachi · Cash on delivery</p></div>
           <span className={VERDICT.review.cls}>Hold for review</span>
@@ -122,11 +123,11 @@ function HeldOrderVisual() {
           </ul>
           <div className="mt-5 rounded-xl bg-stone-50 border border-stone-100 p-4">
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">Trust network for 0300 ••••521</p>
-            <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-stone-200" aria-hidden><span className="bg-emerald-500" style={{ width: '75%' }} /><span className="bg-rose-500" style={{ width: '25%' }} /></div>
-            <p className="mt-2 flex justify-between text-xs text-stone-600"><span><strong className="text-emerald-800">3</strong> delivered</span><span><strong className="text-rose-700">1</strong> refused</span><span>across all shops</span></p>
+            <p className="mt-3 text-sm text-stone-700">New to the network: no parcels delivered or refused yet.</p>
+            <p className="mt-1 text-xs text-stone-500">A first order from a new number is judged by its own signals.</p>
           </div>
           <div className="mt-5 flex flex-wrap gap-2">
-            <span className="rounded-lg bg-emerald-700 text-white text-xs font-semibold px-3 py-2">I checked it: approve</span>
+            <span className="rounded-lg bg-bl-700 text-white text-xs font-semibold px-3 py-2">I checked it: approve</span>
             <span className="rounded-lg border border-stone-300 text-xs font-semibold px-3 py-2 text-stone-700">Ask the buyer to confirm on WhatsApp</span>
           </div>
         </div>
@@ -147,14 +148,14 @@ function MessagesVisual() {
   return (
     <figure>
       <div className="mx-auto max-w-sm rounded-[2.25rem] border-[10px] border-stone-900 bg-stone-100 shadow-2xl overflow-hidden">
-        <div className="bg-emerald-800 text-white px-4 py-3 flex items-center gap-3">
+        <div className="bg-bl-800 text-white px-4 py-3 flex items-center gap-3">
           <span className="h-8 w-8 rounded-full bg-white/20 grid place-items-center text-sm font-bold" aria-hidden>Y</span>
-          <div><p className="text-sm font-semibold leading-tight">Your Shop</p><p className="text-[11px] text-emerald-100">Order updates</p></div>
+          <div><p className="text-sm font-semibold leading-tight">Your Shop</p><p className="text-[11px] text-bl-100">Order updates</p></div>
         </div>
         <ol className="p-3 space-y-2.5">
           {msgs.map(([step, text]) => (
             <li key={step} className="max-w-[88%] rounded-2xl rounded-tl-sm bg-white px-3.5 py-2.5 shadow-sm">
-              <p className="text-[11px] font-semibold text-emerald-700">{step}</p>
+              <p className="text-[11px] font-semibold text-bl-700">{step}</p>
               <p className="text-[13px] text-stone-800 leading-snug">{text}</p>
             </li>
           ))}
@@ -170,7 +171,7 @@ function OneStockVisual() {
   const moves: [string, string, string][] = [['Opening stock', '', '12'], ['Sold at your counter', '−1', '11'], ['Sold on your website', '−2', '9'], ['Returned by a customer', '+1', '10']]
   return (
     <figure className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-start">
-      <div className="rounded-2xl border border-stone-200 bg-white shadow-xl shadow-emerald-900/5 overflow-hidden">
+      <div className="rounded-2xl border border-stone-200 bg-white shadow-xl shadow-bl-900/5 overflow-hidden">
         <div className="px-5 py-3.5 border-b border-stone-100"><p className="text-sm font-semibold">Lawn suit, Medium</p><p className="text-xs text-stone-500">One stock count, everywhere you sell</p></div>
         <table className="w-full text-sm">
           <tbody className="divide-y divide-stone-100">
@@ -243,13 +244,13 @@ export function PromiseBand({ cta }: { cta: string }) {
   const lines = ['Stop losing money on fake COD orders.', 'Your shop, your courier, your customers’ updates, on autopilot.', 'One stock for your website and your counter. Zero commission.']
   return (
     <section aria-label="Our promise" className="mx-auto max-w-6xl px-4 sm:px-6 pt-24">
-      <div className="rounded-3xl bg-gradient-to-br from-emerald-900 to-stone-900 text-white px-6 py-14 sm:px-12">
+      <div className="rounded-3xl bg-gradient-to-br from-bl-900 to-stone-900 text-white px-6 py-14 sm:px-12">
         <ul className="grid gap-8 md:grid-cols-3">
-          {lines.map((l, i) => <li key={l}><span className="text-emerald-300 text-sm font-semibold">0{i + 1}</span><p className="mt-2 text-xl sm:text-2xl font-semibold leading-snug text-balance">{l}</p></li>)}
+          {lines.map((l, i) => <li key={l}><span className="text-bl-300 text-sm font-semibold">0{i + 1}</span><p className="mt-2 text-xl sm:text-2xl font-semibold leading-snug text-balance">{l}</p></li>)}
         </ul>
         <div className="mt-12 flex flex-col sm:flex-row gap-3 sm:items-center">
-          <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-white text-emerald-900 px-7 py-3.5 font-semibold hover:bg-emerald-50">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
-          <p className="text-sm text-emerald-100/80 flex items-center gap-2"><Ban className="h-4 w-4" aria-hidden />No commission on your sales, on any plan.</p>
+          <Link href="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-white text-bl-900 px-7 py-3.5 font-semibold hover:bg-bl-50">{cta}<ArrowRight className="h-4 w-4" aria-hidden /></Link>
+          <p className="text-sm text-bl-100/80 flex items-center gap-2"><Ban className="h-4 w-4" aria-hidden />No commission on your sales, on any plan.</p>
         </div>
       </div>
     </section>

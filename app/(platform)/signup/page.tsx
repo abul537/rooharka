@@ -61,7 +61,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
           />
         )}
 
-        <p className="mt-7 text-center text-sm text-stone-500">Already have an account? <Link href="/admin/login" className="font-semibold text-emerald-700 hover:underline">Sign in</Link></p>
+        <p className="mt-7 text-center text-sm text-stone-500">Already have an account? <Link href="/admin/login" className="font-semibold text-bl-700 hover:underline">Sign in</Link></p>
       </div>
     </section>
   )

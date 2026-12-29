@@ -13,8 +13,10 @@ const errorBox = 'rounded-lg bg-red-50 border border-red-200 text-red-700 px-4 p
  * form moves to step 2 (the 6-digit code from the phone app, or a recovery code) without a page reload.
  * If the code step expires, the person is sent back to step 1 with the reason shown.
  */
-export default function SignInForm({ next, loginAction, codeAction, restartAction }: {
+export default function SignInForm({ next, loginAction, codeAction, restartAction, forgotHref = '/admin/forgot-password' }: {
   next: string; loginAction: Action; codeAction: Action; restartAction: () => Promise<void>
+  /** Where "Forgot your password?" leads (the same page for both dashboards; it only changes the way back). */
+  forgotHref?: string
 }) {
   const [step, setStep] = useState<'password' | 'code'>('password')
   const [error, setError] = useState<string | undefined>()
@@ -61,7 +63,10 @@ export default function SignInForm({ next, loginAction, codeAction, restartActio
         <input id="email" name="email" type="email" required autoComplete="username" autoFocus maxLength={254} className={input} />
       </div>
       <div>
-        <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1">Password</label>
+        <div className="flex items-center justify-between mb-1">
+          <label htmlFor="password" className="block text-sm font-medium text-slate-700">Password</label>
+          <a href={forgotHref} className="text-sm text-slate-600 underline hover:text-slate-900">Forgot your password?</a>
+        </div>
         <input id="password" name="password" type="password" required autoComplete="current-password" maxLength={200} className={input} />
       </div>
       {error && <p role="alert" className={errorBox}>{error}</p>}

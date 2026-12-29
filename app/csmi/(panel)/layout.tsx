@@ -3,8 +3,10 @@ import { csmiLogoutAction } from '../login/actions'
 import CsmiNav from '@/components/csmi/CsmiNav'
 import Link from 'next/link'
 import { twoFactorStatus } from '@/lib/auth/twofactor'
+import { BaychLalaLogo } from '@/components/brand/BaychLala'
 
 // Every page inside this group requires a signed-in platform owner or support member.
+
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePlatform()
   const twoFactor = await twoFactorStatus(user.id)
@@ -13,8 +15,8 @@ export default async function PanelLayout({ children }: { children: React.ReactN
       <aside className="lg:w-60 lg:shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 p-4 lg:p-5">
         <div className="flex lg:block items-center justify-between mb-3 lg:mb-8">
           <div>
-            <p className="font-bold text-lg leading-tight">CSMI</p>
-            <p className="text-xs text-slate-500">All stores</p>
+            <BaychLalaLogo className="h-7 w-auto" />
+            <p className="text-xs text-slate-500 mt-1.5">CSMI · All stores</p>
           </div>
           <form action={csmiLogoutAction} className="lg:hidden"><button className="text-sm text-slate-600 underline">Sign out</button></form>
         </div>

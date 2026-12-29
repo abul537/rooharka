@@ -8,7 +8,7 @@ import { INDUSTRIES } from '@/lib/signup/industries'
 /** [id, name, province] from the cities table. */
 export type CityRow = [string, string, string]
 
-const field = 'w-full h-[52px] rounded-xl border border-stone-300 bg-white px-4 text-[0.95rem] text-stone-900 placeholder:text-stone-500 transition focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/25'
+const field = 'w-full h-[52px] rounded-xl border border-stone-300 bg-white px-4 text-[0.95rem] text-stone-900 placeholder:text-stone-500 transition focus:outline-none focus:border-bl-600 focus:ring-2 focus:ring-bl-600/25'
 const sr = 'sr-only'
 
 interface Props {
@@ -48,7 +48,7 @@ export default function SignupForm({ plan, choosePlan, interval, offer, trialDay
     >
       {choosePlan && (
         <p className="-mt-3 mb-5 text-sm text-stone-500">
-          Plan: <span className="font-medium text-stone-800">{plan.name}</span>{trialDays > 0 && <> · {trialDays}-day free trial</>} · <a href="/pricing" className="font-medium text-emerald-700 hover:underline">Change</a>
+          Plan: <span className="font-medium text-stone-800">{plan.name}</span>{trialDays > 0 && <> · {trialDays}-day free trial</>} · <a href="/pricing" className="font-medium text-bl-700 hover:underline">Change</a>
         </p>
       )}
       <input type="hidden" name="planId" value={plan.id} />
@@ -82,7 +82,7 @@ export default function SignupForm({ plan, choosePlan, interval, offer, trialDay
 
       <CityPicker cities={cities} initial={v.cityId} inputRef={cityRef} error={cityError} onChange={() => setCityError('')} />
 
-      <label className="flex h-[52px] items-center rounded-xl border border-stone-300 bg-white transition focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/25">
+      <label className="flex h-[52px] items-center rounded-xl border border-stone-300 bg-white transition focus-within:border-bl-600 focus-within:ring-2 focus-within:ring-bl-600/25">
         <span className={sr}>Mobile number</span>
         <span className="flex h-full shrink-0 items-center gap-2 pl-4 pr-1 text-[0.95rem] text-stone-900" aria-hidden><PkFlag /> +92</span>
         <input name="phone" type="tel" inputMode="numeric" required maxLength={13} defaultValue={v.phone?.replace(/^\+?92/, '')} placeholder="301 2345678" autoComplete="tel-national"
@@ -93,12 +93,12 @@ export default function SignupForm({ plan, choosePlan, interval, offer, trialDay
       <div aria-hidden className="absolute left-[-9999px] h-0 w-0 overflow-hidden"><label>Website<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
 
       <p className="pt-3 text-center text-[0.8rem] text-stone-500">
-        By creating your store, you agree to the {brand} <a href="/terms" target="_blank" className="font-semibold text-emerald-700 hover:underline">Terms of Service</a> and <a href="/privacy" target="_blank" className="font-semibold text-emerald-700 hover:underline">Privacy Policy</a>.
+        By creating your store, you agree to the {brand} <a href="/terms" target="_blank" className="font-semibold text-bl-700 hover:underline">Terms of Service</a> and <a href="/privacy" target="_blank" className="font-semibold text-bl-700 hover:underline">Privacy Policy</a>.
       </p>
 
       {state.error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{state.error}</p>}
 
-      <button disabled={pending} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-[0.95rem] font-semibold text-white shadow-sm transition hover:bg-emerald-800 disabled:opacity-60">
+      <button disabled={pending} className="flex h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-bl-700 text-[0.95rem] font-semibold text-white shadow-sm transition hover:bg-bl-800 disabled:opacity-60">
         {pending ? 'Creating your store…' : <>Create my store <span aria-hidden>→</span></>}
       </button>
     </form>
@@ -183,7 +183,7 @@ function CityPicker({ cities, initial, inputRef, error, onChange }: { cities: Ci
             <FragmentRow key={c[0]} divider={results.popularCount > 0 && i === results.popularCount}>
               <li id={`${listId}-${c[0]}`} role="option" aria-selected={chosen?.[0] === c[0]}
                 onMouseEnter={() => setActive(i)} onClick={() => pick(c)}
-                className={`flex cursor-pointer items-baseline justify-between gap-3 px-4 py-2 text-[0.95rem] ${i === active ? 'bg-emerald-50 text-emerald-900' : 'text-stone-800'}`}>
+                className={`flex cursor-pointer items-baseline justify-between gap-3 px-4 py-2 text-[0.95rem] ${i === active ? 'bg-bl-50 text-bl-900' : 'text-stone-800'}`}>
                 <span className="truncate">{c[1]}</span><span className="shrink-0 text-xs text-stone-400">{c[2]}</span>
               </li>
             </FragmentRow>

@@ -2,6 +2,7 @@ import { requireAdmin } from '@/lib/auth/guard'
 import { can } from '@/lib/auth/permissions'
 import { getStoreName } from '@/lib/store'
 import { logoutAction } from '../login/actions'
+import { PoweredByBaychLala } from '@/components/brand/BaychLala'
 import AdminNav from '@/components/admin/AdminNav'
 import Link from 'next/link'
 import { Eye } from 'lucide-react'
@@ -55,6 +56,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
           <p className="font-medium truncate" title={admin.email}>{admin.name}</p>
           <p className="text-slate-500 truncate mb-3">{admin.role.replace('STORE_', '').toLowerCase()}</p>
           <form action={logoutAction}><button className="text-slate-600 underline">Sign out</button></form>
+          <div className="mt-8"><PoweredByBaychLala className="h-6 w-auto" /></div>
         </div>
       </aside>
       <main className="flex-1 min-w-0 print:p-0 p-4 sm:p-6 lg:p-10">

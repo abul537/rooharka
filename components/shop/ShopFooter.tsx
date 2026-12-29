@@ -5,6 +5,7 @@ import { navItems } from '@/components/shop/ShopHeader'
 import { POLICY_KEYS, POLICY_TITLES } from '@/lib/storefront/rules'
 import { telHref, whatsappHref } from '@/lib/contact/rules'
 import type { ShopContext } from '@/lib/storefront/data'
+import { PoweredByBaychLala } from '@/components/brand/BaychLala'
 
 const SOCIAL = [['instagram', 'Instagram', Instagram], ['facebook', 'Facebook', Facebook], ['youtube', 'YouTube', Youtube]] as const
 
@@ -47,7 +48,10 @@ export default function ShopFooter({ name, ctx }: { name: string; ctx: ShopConte
           </ul>
         </div>
       </div>
-      <div className="border-t border-gray-800 py-6 text-center text-sm text-gray-500">© {new Date().getFullYear()} {name}. {t(ctx.lang, 'All rights reserved.')}</div>
+      <div className="border-t border-gray-800 py-6 flex flex-col items-center gap-4 text-center text-sm text-gray-500">
+        <p>© {new Date().getFullYear()} {name}. {t(ctx.lang, 'All rights reserved.')}</p>
+        <PoweredByBaychLala />
+      </div>
     </footer>
   )
 }

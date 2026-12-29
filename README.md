@@ -1,4 +1,4 @@
-# Rooharka
+# Baych Lala (repository: rooharka)
 
 Multi-tenant e-commerce storefront + admin platform (Next.js 16, Prisma 7, Neon Postgres).
 

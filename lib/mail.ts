@@ -1,6 +1,6 @@
 /**
  * Platform emails (sign-up verification, approval). Sent through Resend's web API with plain `fetch`, so there is
- * nothing extra to install. Set RESEND_API_KEY and MAIL_FROM ("Rooharka <hello@yourdomain.pk>", a domain verified at
+ * nothing extra to install. Set RESEND_API_KEY and MAIL_FROM ("Baych Lala <hello@yourdomain.pk>", a domain verified at
  * Resend). Without both, `mailConfigured()` is false and sign-up falls back to manual approval.
  * Failure rules: a timeout, a refusal or a strange reply is reported as "not sent" and NEVER throws; the key never
  * appears in an error.
@@ -34,7 +34,7 @@ export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&
 const shell = (brand: string, heading: string, bodyHtml: string, button?: { label: string; url: string }) => `<!doctype html><html><body style="margin:0;background:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#1c1917">
 <div style="max-width:520px;margin:0 auto;padding:32px 20px"><p style="font-weight:700;font-size:18px;margin:0 0 24px">${escapeHtml(brand)}</p>
 <div style="background:#fff;border-radius:12px;padding:28px;border:1px solid #e7e5e4"><h1 style="font-size:20px;margin:0 0 12px">${escapeHtml(heading)}</h1>${bodyHtml}
-${button ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="background:#1c1917;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block;font-weight:600">${escapeHtml(button.label)}</a></p>` : ''}</div>
+${button ? `<p style="margin:24px 0"><a href="${escapeHtml(button.url)}" style="background:#1f4dff;color:#fff;text-decoration:none;padding:12px 22px;border-radius:8px;display:inline-block;font-weight:600">${escapeHtml(button.label)}</a></p>` : ''}</div>
 <p style="font-size:12px;color:#78716c;margin-top:16px">You received this because someone used this email address on ${escapeHtml(brand)}. If it was not you, you can ignore this message.</p></div></body></html>`
 
 export function verifyEmailMail(o: { brand: string; name: string; link: string; hours: number; to: string }): Mail {
@@ -42,6 +42,15 @@ export function verifyEmailMail(o: { brand: string; name: string; link: string; 
     to: o.to, subject: `Confirm your email for ${o.brand}`,
     text: `Hello ${o.name},\n\nConfirm your email to finish creating your store:\n${o.link}\n\nThis link works once and expires in ${o.hours} hours.\nIf you did not sign up, ignore this email.\n\n${o.brand}`,
     html: shell(o.brand, 'Confirm your email', `<p style="line-height:1.6">Hello ${escapeHtml(o.name)}, confirm your email to finish creating your store. The link works once and expires in ${o.hours} hours.</p>`, { label: 'Confirm email', url: o.link }),
+  }
+}
+
+/** "Choose a new password": the link from the forgot-password page (lib/auth/reset.ts). */
+export function passwordResetMail(o: { brand: string; name: string; to: string; link: string; minutes: number }): Mail {
+  return {
+    to: o.to, subject: `Choose a new password for ${o.brand}`,
+    text: `Hello ${o.name},\n\nSomeone asked to reset the password of your ${o.brand} account. To choose a new one, open:\n${o.link}\n\nThe link works once and expires in ${o.minutes} minutes. If you did not ask, ignore this email: your password stays the same.\n\n${o.brand}`,
+    html: shell(o.brand, 'Choose a new password', `<p style="line-height:1.6">Hello ${escapeHtml(o.name)}, someone asked to reset the password of your account. The link works once and expires in ${o.minutes} minutes.</p><p style="line-height:1.6;color:#57534e">If you did not ask, ignore this email: your password stays the same.</p>`, { label: 'Choose a new password', url: o.link }),
   }
 }
 
